@@ -24,7 +24,7 @@ function Frame({ className, children }: { className: string; children: React.Rea
     <html lang={lang} className={className}>
       <body>
         {/* Written here and not in each page's metadata, so it changes together with the language. */}
-        <title>{tool ? `${w.tools[tool.id].name} | KagojKit` : w.site.title}</title>
+        <title>{tool ? `${w.tools[tool.id].name} | CSKits` : w.site.title}</title>
         <HandoffProvider>
           <Header />
           <main id="main">{children}</main>

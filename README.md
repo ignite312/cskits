@@ -2,21 +2,19 @@
 
 <img src="app/icon.svg" alt="" width="72">
 
-# KagojKit
+# CSKits
 
 **PDF and photo tools that run in your browser. Your files never leave your device.**
 
-[Open KagojKit](https://kits.srijonproyash.com) · [Tools](#tools) · [Privacy](#privacy) · [Run it yourself](#run-it-yourself) · [Report a problem](https://github.com/ignite312/kagojkit/issues)
+[Open CSKits](https://kits.srijonproyash.com) · [Tools](#tools) · [Privacy](#privacy) · [Run it yourself](#run-it-yourself) · [Report a problem](https://github.com/ignite312/kagojkit/issues)
 
-<a href="https://kits.srijonproyash.com"><img src="docs/home.webp" alt="The KagojKit home page: a large Choose files button, with four PDF tools and four photo tools listed below it" width="880"></a>
+<a href="https://kits.srijonproyash.com"><img src="docs/home.webp" alt="The CSKits home page: a large Choose files button, with four PDF tools and four photo tools listed below it" width="880"></a>
 
 </div>
 
-KagojKit gets documents and photos ready to send: pick pages out of a PDF, join several files into one, fit a file under an upload limit, or make a photo the exact size a form asks for. There is no account and nothing to install. Drop a file on the home page and it suggests the tools that suit it.
+CSKits gets documents and photos ready to send: pick pages out of a PDF, join several files into one, fit a file under an upload limit, or make a photo the exact size a form asks for. There is no account and nothing to install. Drop a file on the home page and it suggests the tools that suit it.
 
 Everything is in English and in Bangla (বাংলা). The button at the top of every page switches between them and remembers the choice. Page numbers and sizes can be typed in either kind of digits.
-
-*Kagoj* (কাগজ) is the Bangla word for paper.
 
 ## Tools
 
@@ -122,6 +120,6 @@ The person finder uses the weights of Google's MediaPipe selfie segmenter, under
 
 ## License
 
-KagojKit is free to use, change and share under the [MIT License](LICENSE), as long as the copyright notice stays with it. Copyright © 2027 Emon Khan.
+CSKits is free to use, change and share under the [MIT License](LICENSE), as long as the copyright notice stays with it. Copyright © 2027 Emon Khan.
 
 That covers the app's own code. The person finder in `public/models`, and its description in `lib/image/person-graph.json`, stay under the Apache License 2.0. The packages that `npm install` adds and the Anek Bangla font keep their own licenses.

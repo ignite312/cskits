@@ -1,8 +1,8 @@
 {
-  "name": "kagojkit",
+  "name": "cskits",
   "version": "2.0.0",
   "private": true,
-  "description": "KagojKit: PDF and photo tools that run in the browser",
+  "description": "CSKits: PDF and photo tools that run in the browser",
   "license": "MIT",
   "scripts": {
     "assets": "node scripts/copy-assets.mjs",
