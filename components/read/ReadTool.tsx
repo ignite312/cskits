@@ -27,7 +27,7 @@ export function ReadTool() {
   const w = useWords()
   const words = w.read
   const [view, setView] = useState<View>('result')
-  const [told, setTold] = useState<{ of: string; line: string } | null>(null)
+  const [told, setTold] = useState<{ of: string; line: (read: typeof words) => string } | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   // Black on white reads far better than the photo itself: shadows and slant confuse the reader most.
   const work = usePages('black', EDGE, false)
@@ -46,17 +46,17 @@ export function ReadTool() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(all)
-      setTold({ of: all, line: words.copied })
+      setTold({ of: all, line: (read) => read.copied })
     } catch {
       box.current?.focus()
       box.current?.select()
-      setTold({ of: all, line: words.byHand })
+      setTold({ of: all, line: (read) => read.byHand })
     }
   }
   const save = () => {
     const name = `${baseName(pages[0].file.name)}.txt`
     downloadBlob(new Blob([all], { type: 'text/plain;charset=utf-8' }), name)
-    setTold({ of: all, line: words.saved(name) })
+    setTold({ of: all, line: (read) => read.saved(name) })
   }
   const find = (word: string) => {
     const start = read!.text.indexOf(word)
@@ -155,7 +155,7 @@ export function ReadTool() {
 
           <SaveBar>
             <p className="grow" role="status">
-              {done && told.line}
+              {done && told.line(words)}
             </p>
             <Act icon="save" disabled={!all || !readings.ready} onClick={save}>
               {words.save}

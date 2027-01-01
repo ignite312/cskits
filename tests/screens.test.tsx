@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PDFDocument } from 'pdf-lib'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,6 +39,10 @@ beforeEach(() => {
 afterEach(cleanup)
 
 const widths = async (blob: Blob) => (await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()))).getPages().map((p) => Math.round(p.getWidth()))
+
+/** Whether the steps back and on look greyed in the full screen view. */
+const ends = () =>
+  ['Previous', 'Next'].map((name) => within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name, hidden: true }).getAttribute('aria-disabled'))
 
 describe('home', () => {
   it('suggests tools for what was dropped and opens one with the files', async () => {
@@ -205,6 +209,8 @@ describe('text from a picture', () => {
     expect(await saved[0].blob.text()).toBe('The library opens at nine.\n\nBring two photos.')
     fireEvent.click(button('Next'))
     expect(box().value).toBe('Bring two photos.')
+    fireEvent.click(button('Full screen'))
+    expect(ends()).toEqual(['false', 'true'])
   })
 
   it('keeps what was typed when the picture changes, until asked to read again', async () => {
@@ -596,6 +602,10 @@ describe('fill and sign', () => {
     await press('Text')
     touch(20, 20)
     await press('Previous')
+    await press('See it finished')
+    await screen.findByRole('dialog', { hidden: true })
+    expect(ends()).toEqual(['true', 'false'])
+    fireEvent.click(within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name: 'Close', hidden: true }))
     await save()
     const { found, width } = await wordsOn(saved[0].blob, 1)
     expect(found.map((word) => word.text)).toEqual(['Hello'])

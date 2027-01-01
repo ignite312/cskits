@@ -96,7 +96,7 @@ export function PhotoPage({ work, view, onView, children }: { work: Pages; view:
       </div>
       {view === 'edges' ? <p className="help">{words.edgesHelp}</p> : !page.found && page.corners === WHOLE && <p className="help">{words.notFound}</p>}
 
-      {big && seen?.file && <PageViewer file={seen.file} page={1} title={title} onClose={() => setBig(false)} onStep={pages.length > 1 ? step : undefined} />}
+      {big && seen?.file && <PageViewer file={seen.file} page={1} title={title} onClose={() => setBig(false)} onStep={pages.length > 1 ? step : undefined} place={[at + 1, pages.length]} />}
     </section>
   )
 }

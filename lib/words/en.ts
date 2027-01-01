@@ -340,7 +340,7 @@ export const en = {
     reading: (n: number, count: number) => (count > 1 ? `Reading photo ${n} of ${count}` : 'Reading the photo'),
     check: 'Check these words',
     checkHelp: 'The reader was not sure of them. Press one to find it.',
-    numbers: 'It can miss other mistakes too. Check names and numbers yourself.',
+    numbers: 'The reader can make mistakes without noticing. Check names and numbers yourself.',
     hard: 'This was hard to read, so much of it may be wrong. A straight, closer photo in good light helps. Handwriting rarely works.',
     none: 'No text was found in this picture.',
     changed: 'The picture has changed since this was read. “Read again” replaces what you typed.',
