@@ -90,16 +90,16 @@ export function followEdges(rough: Float32Array, rgba: Pixels, w: number, h: num
   return guide.map((v, i) => clamp01(meanA[i] * v + meanB[i]))
 }
 
-/** Turn the model's answer into a clean cut-out. `reach` from -1 (tighter) to 1 (wider). */
-export function personAlpha(model: Float32Array, modelSize: number, rgba: Pixels, w: number, h: number, reach: number): Float32Array {
-  const rough = resizeMap(model, modelSize, modelSize, w, h)
+/** Turn a small, rough outline into a clean cut-out at full size. `reach` from -1 (tighter) to 1 (wider). */
+export function refineAlpha(small: Float32Array, smallW: number, smallH: number, rgba: Pixels, w: number, h: number, reach: number): Float32Array {
+  const rough = resizeMap(small, smallW, smallH, w, h)
   const radius = Math.max(2, Math.round(Math.max(w, h) / 110))
   const refined = followEdges(rough, rgba, w, h, radius)
   const middle = 0.5 - reach * 0.35
   const soft = 0.22
   const out = new Float32Array(w * h)
   for (let i = 0; i < out.length; i++) {
-    // Far from the outline the model is right. Near it, trust the picture's own edges.
+    // Far from the outline the rough answer is right. Near it, trust the picture's own edges.
     const sure = Math.abs(rough[i] - 0.5) > 0.47
     out[i] = ramp(sure ? rough[i] : refined[i], middle - soft, middle + soft)
   }
@@ -161,6 +161,39 @@ export function plainAlpha(rgba: Pixels, w: number, h: number, tolerance: number
   // One pixel of softness, pulled slightly inward so no rim of the old wall is left.
   const soft = boxBlur(hard, w, h, 1)
   return soft.map((v) => ramp(v, 0.35, 0.95))
+}
+
+/**
+ * How much plainAlpha should take away from this picture, or null when the background is not plain.
+ * Turning it up first clears the wall, then nothing more goes for a while, then it eats the subject.
+ * That quiet stretch is the right place.
+ */
+export function plainAmount(rgba: Pixels, w: number, h: number): number | null {
+  const look = (amount: number) => {
+    const alpha = plainAlpha(rgba, w, h, amount)
+    let kept = 0
+    for (const a of alpha) kept += a
+    let gone = 0
+    let border = 0
+    const at = (i: number) => {
+      gone += 1 - alpha[i]
+      border++
+    }
+    for (let x = 0; x < w; x++) at(x)
+    for (let y = 0; y < h * 0.7; y++) {
+      at(y * w)
+      at(y * w + w - 1)
+    }
+    return { amount, kept: kept / alpha.length, clear: gone / border }
+  }
+  let now = look(0)
+  for (let step = 1; step <= 14 && now.kept > 0.01; step++) {
+    const next = look(step * 0.05)
+    const quiet = now.kept - next.kept < Math.max(0.004, now.kept * 0.04)
+    if (now.clear > 0.9 && now.kept < 0.95 && quiet) return next.amount
+    now = next
+  }
+  return null
 }
 
 function median(rgba: Pixels, w: number, h: number): [number, number, number] {

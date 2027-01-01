@@ -270,7 +270,7 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
                 <BeforeAfter key={shown.id} {...preview} onBig={() => setBig(true)} />
               ) : (
                 <div className="preview-frame">
-                  <p className="help">{next ? 'The preview shows here in a moment' : 'There is nothing to show yet'}</p>
+                  <p className="help">{big ? 'Open on the whole screen' : next ? 'The preview shows here in a moment' : 'There is nothing to show yet'}</p>
                 </div>
               )}
             </section>

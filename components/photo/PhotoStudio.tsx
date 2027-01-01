@@ -20,7 +20,7 @@ import { decodeToCanvas } from '@/lib/image/decode'
 import { encodePhoto, type Encoded, type PhotoFormat } from '@/lib/image/encode'
 import { PRESETS } from '@/lib/image/presets'
 import { isExact, lockedRatio, printDpi, readNumber, resultPixels, sizingFor, START_SIZE, type Sizing } from '@/lib/image/sizing'
-import { findPerson, loadPersonWeights, makeMask, paintStrokes, renderPhoto, turnCanvas, type Background, type Stroke } from '@/lib/image/studio'
+import { findPerson, loadPersonWeights, makeMask, paintStrokes, renderPhoto, turnCanvas, type Background, type CutOut, type Stroke } from '@/lib/image/studio'
 import { makeSheet, planSheet, type Paper } from '@/lib/pdf/sheet'
 import { TOOLS } from '@/lib/tools'
 import { BackgroundPanel, type Brush, type Kind } from './BackgroundPanel'
@@ -47,11 +47,13 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
   const [colour, setColour] = useState('#ffffff')
   const [picture, setPicture] = useState<AnyCanvas | null>(null)
   const [method, setMethod] = useState<Method>('person')
-  const [amount, setAmount] = useState(0.5)
-  const [mask, setMask] = useState<AnyCanvas | null>(null)
+  /** Null until the slider is moved by hand, so each photo gets the amount that suits it. */
+  const [amount, setAmount] = useState<number | null>(null)
+  const [cutOut, setCutOut] = useState<CutOut | null>(null)
+  /** Nobody was in this photo, so it is cut out as a thing on a plain background. The next photo starts fresh. */
+  const [nobody, setNobody] = useState(false)
   const [finding, setFinding] = useState(false)
   const [cutProblem, setCutProblem] = useState<string | null>(null)
-  const [cutNote, setCutNote] = useState<string | null>(null)
   const [brush, setBrush] = useState<Brush | null>(null)
   const [format, setFormat] = useState<PhotoFormat>('jpg')
   const [limit, setLimit] = useState('')
@@ -61,11 +63,19 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
   const [working, setWorking] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [saved, setSaved] = useState<{ blob: Blob; name: string } | null>(null)
+  /** PNG was picked for an empty background, not by hand, so it goes back to JPG afterwards. */
+  const lentPng = useRef(false)
   const person = useRef<{ source: AnyCanvas; map: Float32Array; found: boolean } | null>(null)
   const openTool = useOpenTool()
   const { remember } = useRecentFiles()
 
   useLeaveWarning(Boolean(photo && (photo.anchor || photo.strokes.length) && !saved))
+
+  const chooseMethod = (next: Method) => {
+    setMethod(next)
+    setNobody(false)
+    setAmount(null)
+  }
 
   const add = async (files: File[]) => {
     const file = files.find(isImageFile)
@@ -74,9 +84,10 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
       const source = await decodeToCanvas(file, file.name)
       setPhoto({ name: file.name, source, anchor: null, strokes: [] })
       remember([file])
-      setMask(null)
+      setCutOut(null)
       setBrush(null)
-      setCutNote(null)
+      setAmount(null)
+      if (nobody) chooseMethod('person')
       setReady(null)
       setView('edit')
       setSaved(null)
@@ -115,13 +126,14 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
           if (person.current?.source !== source) person.current = { source, ...findPerson(source, net) }
           map = person.current.map
           if (!person.current.found) {
-            setCutNote('No person was found here, so the plain background is taken away instead.')
             setMethod('plain')
+            setNobody(true)
+            setAmount(null)
             return
           }
         }
         const next = await makeMask(source, method, amount, map)
-        if (!gone) setMask(next)
+        if (!gone) setCutOut(next)
       } catch (error) {
         if (!gone) setCutProblem(friendly(error))
       } finally {
@@ -135,6 +147,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
     }
   }, [source, cutting, method, amount])
 
+  const mask = cutOut?.mask ?? null
   const strokes = photo?.strokes
   const cut = useMemo(() => (mask && cutting ? (strokes?.length ? paintStrokes(mask, strokes) : mask) : null), [mask, cutting, strokes])
   const background = useMemo<Background>(() => {
@@ -142,6 +155,13 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
     if (kind === 'picture') return picture ? { kind, picture } : { kind: 'clear' }
     return { kind }
   }, [kind, colour, picture])
+
+  const cutNote =
+    cutOut && !cutOut.plain
+      ? `${nobody ? 'No person was found, and this' : 'This'} background is not plain enough to take away by itself. Move the slider, or rub the background out by hand.`
+      : nobody
+        ? 'No person was found here, so the plain background is taken away instead.'
+        : null
 
   const maxBytes = readNumber(limit) > 0 ? readNumber(limit) * 1000 : null
   const dpi = printDpi(size)
@@ -184,6 +204,10 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
   useEffect(() => () => void (ready && URL.revokeObjectURL(ready.url)), [ready])
   const fresh = ready && !stale ? ready : null
 
+  const chooseFormat = (next: PhotoFormat) => {
+    lentPng.current = false
+    setFormat(next)
+  }
   const choose = (choice: string) => {
     setSize((now) => {
       const next = sizingFor(choice, now)
@@ -194,14 +218,18 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
     const preset = PRESETS.find((p) => p.id === choice)
     if (!preset) return
     setLimit(preset.maxKB ? String(preset.maxKB) : '')
-    if (preset.format) setFormat(preset.format)
-    setMethod(choice === 'bd-sign' ? 'ink' : 'person')
-    setCutNote(null)
+    if (preset.format) chooseFormat(preset.format)
+    chooseMethod(choice === 'bd-sign' ? 'ink' : 'person')
   }
   const chooseKind = (next: Kind) => {
     setKind(next)
-    if (next === 'keep') setBrush(null)
-    if (next === 'clear' && format === 'jpg') setFormat('png')
+    setBrush(null)
+    if (next === 'clear' && format === 'jpg') {
+      setFormat('png')
+      lentPng.current = true
+    } else if (next !== 'clear' && lentPng.current) {
+      chooseFormat('jpg')
+    }
   }
   const turn = (way: Turn) =>
     setPhoto((now) => {
@@ -214,7 +242,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
       }
     })
   const turnPhoto = (way: Turn) => {
-    setMask(null)
+    setCutOut(null)
     turn(way)
   }
 
@@ -352,14 +380,18 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
               colour={colour}
               hasPicture={Boolean(picture)}
               method={method}
-              amount={amount}
+              amount={amount ?? cutOut?.amount ?? 0.5}
               busy={finding}
               problem={cutProblem}
               note={cutNote}
               brush={brush}
               strokes={photo.strokes.length}
               onKind={chooseKind}
-              onColour={setColour}
+              onColour={(next) => {
+                setColour(next)
+                // While brushing, the old background shows faintly, so a new colour would seem to do nothing.
+                setBrush(null)
+              }}
               onPicture={async (file) => {
                 try {
                   setPicture(await decodeToCanvas(file, file.name))
@@ -367,10 +399,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
                   setCutProblem(friendly(error))
                 }
               }}
-              onMethod={(next) => {
-                setCutNote(null)
-                setMethod(next)
-              }}
+              onMethod={chooseMethod}
               onAmount={setAmount}
               onBrush={(next) => {
                 setBrush(next)
@@ -387,7 +416,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
               <div className="pair two-up">
                 <label className="field">
                   <span>Kind of file</span>
-                  <select className="input" value={format} onChange={(e) => setFormat(e.target.value as PhotoFormat)}>
+                  <select className="input" value={format} onChange={(e) => chooseFormat(e.target.value as PhotoFormat)}>
                     <option value="jpg">JPG</option>
                     <option value="png">PNG</option>
                     <option value="webp">WebP</option>

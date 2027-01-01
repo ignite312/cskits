@@ -10,6 +10,7 @@ import { MergeTool } from '@/components/merge/MergeTool'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
+import * as studio from '@/lib/image/studio'
 import { fileFrom, scene } from './helpers'
 
 const push = vi.hoisted(() => vi.fn())
@@ -250,6 +251,41 @@ describe('photo studio', () => {
     await ready()
     await userEvent.click(screen.getByRole('button', { name: 'Save the picture' }))
     await waitFor(() => expect(saved[0]?.blob.type).toBe('image/png'))
+  })
+
+  it('goes back to JPG when the empty background is given up', async () => {
+    render(<PhotoStudio door="background" />)
+    await choose('Choose a photo', await photo(400, 300))
+    await userEvent.click(await screen.findByLabelText('Nothing'))
+    expect(screen.getByLabelText('Kind of file')).toHaveProperty('value', 'png')
+    await userEvent.click(screen.getByLabelText('Blurred'))
+    expect(screen.getByLabelText('Kind of file')).toHaveProperty('value', 'jpg')
+  })
+
+  it('looks for a person again in the next photo after one with nobody in it', async () => {
+    const find = vi.spyOn(studio, 'findPerson')
+    render(<PhotoStudio door="background" />)
+    await choose('Choose a photo', await photo(400, 300, 'mug.jpg'))
+    await screen.findByText(/No person was found/, undefined, { timeout: 20_000 })
+    expect(screen.getByRole('radio', { name: /^Something on a plain/ })).toHaveProperty('checked', true)
+
+    find.mockReturnValue({ map: new Float32Array(256 * 256).fill(1), found: true })
+    await choose('New photo', await photo(300, 400, 'me.jpg'))
+    await screen.findByText(/^me.jpg/)
+    expect(screen.getByRole('radio', { name: /^A person/ })).toHaveProperty('checked', true)
+    await ready()
+    expect(screen.queryByText(/No person was found/)).toBeNull()
+    expect(screen.getByRole('radio', { name: /^A person/ })).toHaveProperty('checked', true)
+    find.mockRestore()
+  })
+
+  it('puts the brush away when another background colour is picked', async () => {
+    render(<PhotoStudio door="background" />)
+    await choose('Choose a photo', await photo(400, 300))
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix the outline by hand' }, { timeout: 20_000 }))
+    await screen.findByLabelText('Paint here to fix the cut-out', undefined, { timeout: 20_000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Blue' }))
+    expect(screen.queryByLabelText('Paint here to fix the cut-out')).toBeNull()
   })
 
   it('resizes by percent and shows the finished picture before saving', async () => {
