@@ -14,6 +14,7 @@ import {
 import { deflate, inflate } from 'pako'
 import { readChannels, stripJpeg } from '@/lib/image/jpeg'
 import { filterRows, unfilter } from '@/lib/image/png'
+import { isSigned } from './signed'
 import { crc32 } from '@/lib/zip'
 
 /** exact: nothing visible changes. clear: pictures re-saved at print quality. small: screen quality. */
@@ -121,12 +122,6 @@ export async function compressPdf(
     }
   }
   return best ?? giveBack(false)
-}
-
-function isSigned(doc: PDFDocument): boolean {
-  return doc.context
-    .enumerateIndirectObjects()
-    .some(([, o]) => o instanceof PDFDict && o.has(N('ByteRange')) && o.has(N('Contents')))
 }
 
 /* ---------- Pictures ---------- */

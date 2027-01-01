@@ -6,6 +6,7 @@ import NotFound from '@/app/not-found'
 import Home from '@/app/page'
 import { CompressTool } from '@/components/compress/CompressTool'
 import { ExtractTool } from '@/components/extract/ExtractTool'
+import { FillTool } from '@/components/fill/FillTool'
 import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
 import { NotebookTool } from '@/components/notebook/NotebookTool'
@@ -14,15 +15,22 @@ import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
 import { LanguageProvider } from '@/components/shell/Language'
 import { PasswordTool } from '@/components/password/PasswordTool'
+import { ReadTool } from '@/components/read/ReadTool'
+import { ScanTool } from '@/components/scan/ScanTool'
 import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { StampTool } from '@/components/stamp/StampTool'
 import type { Lang } from '@/lib/words'
-import { choose, pdf, photo, prepareBrowser } from './browser'
+import { choose, fakeReader, pdf, photo, prepareBrowser } from './browser'
 import { hasLatinDigits, leftInEnglish } from './english'
+import { fileFrom, scene, sheetOnTable } from './helpers'
 
 const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/' }))
+vi.mock('next/font/google', () => ({ Galada: () => ({ className: '', style: { fontFamily: 'serif' } }) }))
 vi.mock('@/lib/download', () => ({ downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }) }))
+
+const reader = fakeReader()
+vi.mock('tesseract.js', () => ({ createWorker: () => reader.createWorker() }))
 
 beforeAll(prepareBrowser)
 beforeEach(() => {
@@ -109,6 +117,8 @@ describe('no English is left', () => {
     ['page numbers', <StampTool key="11" />],
     ['pages on one sheet', <SheetsTool key="12" />],
     ['passwords', <PasswordTool key="13" />],
+    ['fill and sign', <FillTool key="14" />],
+    ['scan', <ScanTool key="15" />],
     ['photo', <PhotoStudio key="8" />],
     ['form photo', <PhotoStudio key="9" door="form" />],
     ['background', <PhotoStudio key="10" door="background" />],
@@ -146,6 +156,53 @@ describe('no English is left', () => {
     await ready('PDF সেভ করুন')
     await userEvent.type(from, '৩')
     expect((await screen.findByRole('alert')).textContent).toContain('১ থেকে ১২')
+  })
+
+  it('while filling in a form and signing it', async () => {
+    show(<FillTool />)
+    await choose('PDF বাছুন', await pdf(2, 'form.pdf'))
+    await userEvent.click(await screen.findByRole('button', { name: 'তারিখ' }, { timeout: 20_000 }))
+    expect(missed()).toEqual([])
+    fireEvent.click(document.querySelector('.paper')!, { clientX: 40, clientY: 40 })
+    expect(screen.getByRole('group', { name: /^লেখা: [০-৯]{2}/ })).toBeTruthy()
+    expect(missed()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'স্বাক্ষর' }))
+    for (const tab of ['আঁকুন', 'টাইপ', 'ছবি']) {
+      await userEvent.click(screen.getByRole('tab', { name: tab }))
+      expect(missed()).toEqual([])
+    }
+  })
+
+  it('while scanning photos of notes', async () => {
+    show(<ScanTool />)
+    const notes = sheetOnTable([[0.2, 0.1], [0.8, 0.14], [0.86, 0.86], [0.12, 0.8]], 600, 800)
+    await choose('ছবি বাছুন', [await fileFrom(notes, 'a.jpg', 'image/jpeg'), await fileFrom(scene(400, 300), 'b.jpg', 'image/jpeg')])
+    await ready('২টি পেজ সেভ করুন')
+    expect(missed()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: '২টির মধ্যে ২ নম্বর পেজ, b.jpg' }))
+    screen.getByText(/পুরো ছবিটাই নেওয়া হয়েছে/)
+    await userEvent.click(screen.getByRole('tab', { name: 'কোনা' }))
+    expect(missed()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: '২টি পেজ সেভ করুন' }))
+    await screen.findByText('আপনার ফাইল রেডি', undefined, { timeout: 20_000 })
+    expect(missed()).toEqual([])
+  })
+
+  it('while reading text from pictures', async () => {
+    reader.pages.splice(0, 9, 'নদীর পানি? মাঠে', '~ কখগ', '')
+    show(<ReadTool />)
+    await choose('ছবি বাছুন', [await photo(400, 300, 'a.jpg'), await photo(400, 300, 'b.jpg')])
+    await ready('সব লেখা কপি করুন')
+    screen.getByRole('button', { name: 'পানি' })
+    expect(missed()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'টেক্সট ফাইল হিসেবে সেভ করুন' }))
+    screen.getByText(/a\.txt নামে সেভ হয়েছে/)
+    fireEvent.click(screen.getByRole('button', { name: 'পরের' }))
+    screen.getByText(/হাতের লেখা সাধারণত/)
+    expect(missed()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'আবার পড়ুন' }))
+    await screen.findByText(/কোনো লেখা পাওয়া যায়নি/, undefined, { timeout: 20_000 })
+    expect(missed()).toEqual([])
   })
 
   it('while putting several pages on one sheet', async () => {

@@ -6,7 +6,8 @@ const dev = process.env.NODE_ENV === 'development'
  */
 const policy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+  // The reader of text in pictures is WebAssembly. This allows that alone, and not code made from text.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self' data: blob:",

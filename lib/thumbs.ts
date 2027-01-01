@@ -29,10 +29,10 @@ function pump() {
 }
 
 /** Draw a page or picture to fit `edge` pixels and return an address for an <img>. */
-export async function drawToUrl(file: File, page: number, edge: number): Promise<string> {
+export async function drawToUrl(file: File, page: number, edge: number, bare = false): Promise<string> {
   let canvas
   if (isPdfFile(file)) {
-    canvas = await drawPage(file, page, edge, edge)
+    canvas = await drawPage(file, page, edge, edge, bare)
   } else {
     const bitmap = await decodeImage(file, file.name)
     const size = fitWithin(bitmap.width, bitmap.height, undefined, edge)

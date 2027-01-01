@@ -1,8 +1,12 @@
 import { PDFFont, StandardFonts, rgb, type PDFDocument, type PDFPage } from 'pdf-lib'
 import { canvasToBlob, context2d, makeCanvas, releaseCanvas } from '@/lib/canvas'
+import { PLAIN_FAMILY, isPlain, pageFont } from './letters'
 
 /** Words or a picture, ready to be drawn in a box from 0, 0 to width, height. */
 export type Mark = { width: number; height: number; draw: (page: PDFPage, opacity: number) => void }
+
+/** Words also know where their letters stand: `base` above the bottom edge and `inset` from the left one. */
+export type WordMark = Mark & { base: number; inset: number; family: string }
 
 export type Ink = { colour: string; bold?: boolean }
 
@@ -20,43 +24,30 @@ export function toRgb(colour: string) {
  */
 export function markMaker(doc: PDFDocument, family = pageFont()) {
   const fonts = new Map<string, Promise<PDFFont>>()
-  const made = new Map<string, Promise<Mark>>()
+  const made = new Map<string, Promise<WordMark>>()
 
   const font = (name: StandardFonts) => {
     if (!fonts.has(name)) fonts.set(name, doc.embedFont(name))
     return fonts.get(name)!
   }
 
-  const make = async (text: string, size: number, ink: Ink): Promise<Mark> => {
+  const make = async (text: string, size: number, ink: Ink): Promise<WordMark> => {
+    if (!isPlain(text)) return drawn(doc, text, size, ink, family)
     const plain = await font(ink.bold ? StandardFonts.HelveticaBold : StandardFonts.Helvetica)
-    const width = plainWidth(plain, text, size)
-    if (width === null) return drawn(doc, text, size, ink, family)
+    const width = plain.widthOfTextAtSize(text, size)
     const height = plain.heightAtSize(size)
     const base = height - plain.heightAtSize(size, { descender: false })
-    return { width, height, draw: (page, opacity) => page.drawText(text, { x: 0, y: base, size, font: plain, color: toRgb(ink.colour), opacity }) }
+    return { width, height, base, inset: 0, family: PLAIN_FAMILY, draw: (page, opacity) => page.drawText(text, { x: 0, y: base, size, font: plain, color: toRgb(ink.colour), opacity }) }
   }
 
-  return (text: string, size: number, ink: Ink): Promise<Mark> => {
+  return (text: string, size: number, ink: Ink): Promise<WordMark> => {
     const key = `${size}|${ink.colour}|${ink.bold ? 1 : 0}|${text}`
     if (!made.has(key)) made.set(key, make(text, size, ink))
     return made.get(key)!
   }
 }
 
-/** Null when the built-in fonts cannot write this text. */
-function plainWidth(font: PDFFont, text: string, size: number): number | null {
-  try {
-    font.encodeText(text)
-    return font.widthOfTextAtSize(text, size)
-  } catch {
-    return null
-  }
-}
-
-/** The font the site itself uses. It covers Bangla and Latin. */
-export function pageFont(): string {
-  return typeof document === 'undefined' ? 'sans-serif' : getComputedStyle(document.body).fontFamily || 'sans-serif'
-}
+export type Words = ReturnType<typeof markMaker>
 
 /** Words drawn by the browser on a clear background, trimmed to the letters' own line height. */
 export async function drawWords(text: string, pixels: number, { colour, bold }: Ink, family: string) {
@@ -79,17 +70,17 @@ export async function drawWords(text: string, pixels: number, { colour, bold }: 
   ctx.fillStyle = colour
   ctx.fillText(text, left, above)
   releaseCanvas(probe)
-  return canvas
+  return { canvas, left, below }
 }
 
-async function drawn(doc: PDFDocument, text: string, size: number, ink: Ink, family: string): Promise<Mark> {
+async function drawn(doc: PDFDocument, text: string, size: number, ink: Ink, family: string): Promise<WordMark> {
   // 300 dots per inch for big words and more for small ones, without a picture wider than phones can draw.
   const pixels = Math.min(Math.max(48, Math.round(size * (300 / 72))), Math.max(24, Math.floor(6000 / text.length)), 600)
-  const canvas = await drawWords(text, pixels, ink, family)
+  const { canvas, left, below } = await drawWords(text, pixels, ink, family)
   const scale = size / pixels
   const width = canvas.width * scale
   const height = canvas.height * scale
   const image = await doc.embedPng(await (await canvasToBlob(canvas, 'image/png')).arrayBuffer())
   releaseCanvas(canvas)
-  return { width, height, draw: (page, opacity) => page.drawImage(image, { x: 0, y: 0, width, height, opacity }) }
+  return { width, height, base: below * scale, inset: left * scale, family, draw: (page, opacity) => page.drawImage(image, { x: 0, y: 0, width, height, opacity }) }
 }

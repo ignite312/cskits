@@ -63,8 +63,8 @@ export function closePdf(file: File) {
   opening?.then((doc) => doc.loadingTask.destroy()).catch(() => {})
 }
 
-/** Draw one page so that it fits inside a box, in real pixels. */
-export async function drawPage(file: File, pageNumber: number, maxWidth: number, maxHeight: number): Promise<AnyCanvas> {
+/** Draw one page so that it fits inside a box, in real pixels. `bare` leaves out the boxes of a form, for a screen that shows its own. */
+export async function drawPage(file: File, pageNumber: number, maxWidth: number, maxHeight: number, bare = false): Promise<AnyCanvas> {
   const doc = await openPdf(file)
   const page = await doc.getPage(pageNumber)
   const natural = page.getViewport({ scale: 1 })
@@ -72,7 +72,7 @@ export async function drawPage(file: File, pageNumber: number, maxWidth: number,
   const viewport = page.getViewport({ scale })
   const canvas = makeCanvas(viewport.width, viewport.height)
   const ctx = context2d(canvas)
-  await page.render({ canvasContext: ctx as CanvasRenderingContext2D, viewport }).promise
+  await page.render({ canvasContext: ctx as CanvasRenderingContext2D, viewport, ...(bare && { annotationMode: (await loadEngine()).pdfjs.AnnotationMode.ENABLE_FORMS }) }).promise
   page.cleanup()
   return canvas
 }

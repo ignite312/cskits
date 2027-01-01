@@ -25,6 +25,8 @@ export async function prepareBrowser() {
   Object.defineProperty(HTMLCanvasElement.prototype, 'inner', { get(this: HTMLCanvasElement) { return of(this).inner } })
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) { return of(this).getContext('2d') } as never
   HTMLCanvasElement.prototype.toBlob = function (done, type, quality) { void of(this).convertToBlob({ type, quality }).then(done) }
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
   let n = 0
   URL.createObjectURL = () => `blob:test/${++n}`
   URL.revokeObjectURL = () => {}
@@ -37,5 +39,24 @@ export async function pdf(pages: number, name: string, width = 300) {
   for (let i = 1; i <= pages; i++) doc.addPage([width + i, 400])
   return new File([(await doc.save()) as BlobPart], name, { type: 'application/pdf' })
 }
+/** A file from tests/files. */
+/** Stands in for tesseract.js: tells these pages in turn, then the last one again. Words with a ? are ones it is not sure of. */
+export function fakeReader() {
+  const pages: string[] = []
+  const word = (text: string) => ({ text: text.replace('?', ''), confidence: text.includes('?') ? 40 : 95 })
+  return {
+    pages,
+    createWorker: async () => ({
+      terminate: async () => {},
+      recognize: async () => {
+        const text = pages.length > 1 ? pages.shift()! : pages[0]
+        const lines = text.split('\n').map((line) => ({ words: line.split(' ').map(word) }))
+        return { data: { text: text.replaceAll('?', ''), confidence: text.startsWith('~') ? 40 : 92, blocks: [{ paragraphs: [{ lines }] }] } }
+      },
+    }),
+  }
+}
+
+export const sample = async (name: string) => new File([(await import('node:fs')).readFileSync(`tests/files/${name}`) as BlobPart], name, { type: 'application/pdf' })
 export const photo = (w = 400, h = 300, name = 'me.jpg') => fileFrom(scene(w, h), name, 'image/jpeg')
 export const choose = (label: string, files: File | File[]) => userEvent.upload(screen.getByLabelText(label, { selector: 'input' }), files)
