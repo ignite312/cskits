@@ -6,7 +6,7 @@ import { useWords } from '@/components/shell/Language'
 import { Choices } from '@/components/ui/Choices'
 import { Done, type Saved } from '@/components/ui/Done'
 import { FileAct } from '@/components/ui/DropCircle'
-import { Problem, Progress } from '@/components/ui/Feedback'
+import { Progress, Trouble } from '@/components/ui/Feedback'
 import { Act, Icon } from '@/components/ui/Icon'
 import { PageDrop } from '@/components/ui/PageDrop'
 import { PageViewer } from '@/components/ui/PageViewer'
@@ -22,7 +22,7 @@ import type { ImagePageSize } from '@/lib/pdf/build'
 import { openPdf } from '@/lib/pdf/engine'
 import { forgetFiles } from '@/lib/thumbs'
 import { TOOLS } from '@/lib/tools'
-import { tell, type Said } from '@/lib/words'
+import type { Said } from '@/lib/words'
 import { filesInOrder, letter, moveBefore, moveFile, moveToPlace, shift, type Item } from './order'
 import { useSort } from './useSort'
 
@@ -188,7 +188,7 @@ export function MergeTool() {
   }
 
   const files = filesInOrder(items)
-  const problem = problems.map((said) => tell(w, said)).join(' ')
+  const problem = problems.map((said) => <Trouble key={said.join()} said={said} />)
   const hasPictures = items.some((i) => i.page === null)
   const shown = items.find((i) => i.id === viewing)
   // Whole numbers only, in either kind of digits.
@@ -207,7 +207,7 @@ export function MergeTool() {
           <Start
             drop={{ title: w.merge.choose, hint: w.merge.hint, accept: ACCEPT_BOTH, busy: adding, onFiles: add }}
             fits={isPdfOrImage}
-            problem={<Problem>{problem}</Problem>}
+            problem={problem}
             points={w.merge.points}
           />
           {history.length > 0 && (
@@ -222,7 +222,7 @@ export function MergeTool() {
 
       {items.length > 0 && !saved && (
         <>
-          <Problem>{problem}</Problem>
+          {problem}
           {files.length > MANY && (
             <button type="button" className="link" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>
               {listOpen ? w.merge.hideList : w.merge.showList(files.length)}

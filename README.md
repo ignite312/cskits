@@ -28,6 +28,7 @@ Everything is in English and in Bangla (বাংলা). The button at the top 
 | [PDF to pictures](https://kits.srijonproyash.com/pdf-to-pictures) | Save pages as JPG or PNG, sharp enough for a screen or for print. |
 | [Page numbers & watermark](https://kits.srijonproyash.com/page-numbers) | Number the pages in English or Bangla digits, or mark each one with your words or a picture. |
 | [Several pages on one sheet](https://kits.srijonproyash.com/pages-per-sheet) | Print 2, 4, 6, 9 or 16 pages on each sheet of paper, with text still sharp. |
+| [Add or remove a password](https://kits.srijonproyash.com/password) | Lock a PDF with AES-256, or take off a password you know. The password never leaves your device. |
 
 ### Photo
 
@@ -83,6 +84,7 @@ Then open [http://localhost:3000](http://localhost:3000). No environment variabl
 | App | [Next.js](https://nextjs.org) 15, [React](https://react.dev) 19, TypeScript, plain CSS |
 | Reading and drawing PDFs | [PDF.js](https://mozilla.github.io/pdf.js/) |
 | Building and editing PDFs | [pdf-lib](https://pdf-lib.js.org) |
+| PDF passwords | [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib), loaded only when a password is added or removed |
 | Finding people in photos | Google's [MediaPipe](https://github.com/google-ai-edge/mediapipe) selfie segmenter, run by a small engine in [`person-net.ts`](lib/image/person-net.ts) |
 | Tests | [Vitest](https://vitest.dev) and [Testing Library](https://testing-library.com) |
 
@@ -115,7 +117,7 @@ To change the wording, edit [`en.ts`](lib/words/en.ts) and [`bn.ts`](lib/words/b
 - **Signatures:** making a digitally signed PDF smaller breaks its signature. The app warns you when this happens.
 - **Pages on one sheet:** form answers and notes are printed with the page, but links can no longer be pressed.
 - **Watermarks:** they tell people what a copy is for. A PDF editor can still take one off.
-- **Locked PDFs:** remove the password first.
+- **Locked PDFs:** take the password off first. You need to know it: nothing here guesses passwords, and a lost one cannot be recovered.
 - **HEIC photos:** these open only in browsers that can read them, such as Safari.
 
 ## Credits

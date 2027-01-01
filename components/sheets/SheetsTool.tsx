@@ -5,7 +5,7 @@ import { useWords } from '@/components/shell/Language'
 import { Choices } from '@/components/ui/Choices'
 import { Done, type Saved } from '@/components/ui/Done'
 import { FileAct } from '@/components/ui/DropCircle'
-import { Problem, Progress } from '@/components/ui/Feedback'
+import { Progress, Trouble } from '@/components/ui/Feedback'
 import { Icon } from '@/components/ui/Icon'
 import { PageDrop } from '@/components/ui/PageDrop'
 import { ResultView } from '@/components/ui/ResultView'
@@ -19,7 +19,7 @@ import { friendly } from '@/lib/errors'
 import { ACCEPT_PDF, baseName, isPdfFile, safeName } from '@/lib/files'
 import type { PaperSize, PerSheet, SheetPlan } from '@/lib/pdf/sheets'
 import { TOOLS } from '@/lib/tools'
-import { tell, type Said } from '@/lib/words'
+import type { Said } from '@/lib/words'
 
 const COUNTS: PerSheet[] = [2, 4, 6, 9, 16]
 type Count = `${PerSheet}`
@@ -84,7 +84,7 @@ export function SheetsTool() {
         <Start
           drop={{ title: w.extract.choose, hint: w.extract.hint, accept: ACCEPT_PDF, multiple: false, busy: opening, onFiles: open }}
           fits={isPdfFile}
-          problem={<Problem>{problem && tell(w, problem)}</Problem>}
+          problem={<Trouble said={problem} />}
           points={words.points}
         />
       )}
@@ -105,7 +105,7 @@ export function SheetsTool() {
         <>
           <div className="two">
             <div className="stack">
-              <Problem>{wrong && tell(w, wrong)}</Problem>
+              <Trouble said={wrong} />
               <Tiles legend={words.perSheet} many value={count} onChange={setCount} tiles={COUNTS.map((n) => ({ value: `${n}` as Count, label: w.ui.pages(n) }))} />
               <Choices
                 legend={words.paper}

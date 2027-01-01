@@ -60,6 +60,7 @@ Icon?
 
 # sample / large binaries (do not commit PDFs)
 *.pdf
+!tests/files/*.pdf
 !docs/**/*.pdf
 
 # optional package manager artifacts
