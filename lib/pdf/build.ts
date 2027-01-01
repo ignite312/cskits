@@ -15,6 +15,7 @@ import { decodeToCanvas } from '@/lib/image/decode'
 import { readOrientation } from '@/lib/image/jpeg'
 import { LockedPdfError, UnreadablePdfError } from './errors'
 import { putBackLink, takeInnerLinks, type InnerLink } from './links'
+import type { Matrix } from './place'
 
 export type PageSource =
   | { kind: 'pdf'; file: File; page: number; turn?: number }
@@ -100,7 +101,7 @@ export async function splitPages(file: File, pages: number[], onProgress?: Progr
   return out
 }
 
-async function embedPicture(out: PDFDocument, file: File): Promise<{ image: PDFImage; orientation: number }> {
+export async function embedPicture(out: PDFDocument, file: File): Promise<{ image: PDFImage; orientation: number }> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   try {
     // JPG and PNG go in untouched, so no quality is lost.
@@ -123,7 +124,7 @@ async function embedPicture(out: PDFDocument, file: File): Promise<{ image: PDFI
 }
 
 /** How each camera rotation note places the stored picture on the page, as [a b c d e f]. */
-const PLACEMENT: Record<number, [number, number, number, number, number, number]> = {
+const PLACEMENT: Record<number, Matrix> = {
   1: [1, 0, 0, 1, 0, 0],
   2: [-1, 0, 0, 1, 1, 0],
   3: [-1, 0, 0, -1, 1, 1],
@@ -132,6 +133,12 @@ const PLACEMENT: Record<number, [number, number, number, number, number, number]
   6: [0, -1, 1, 0, 0, 1],
   7: [0, 1, 1, 0, 0, 0],
   8: [0, 1, -1, 0, 1, 0],
+}
+
+/** Takes a picture's 1 by 1 drawing to a box on the page, the right way up. */
+export function pictureMatrix(orientation: number, x: number, y: number, w: number, h: number): Matrix {
+  const [a, b, c, d, e, f] = PLACEMENT[orientation]
+  return [a * w, b * h, c * w, d * h, x + e * w, y + f * h]
 }
 
 function addPicturePage(out: PDFDocument, image: PDFImage, orientation: number, size: ImagePageSize): PDFPage {
@@ -154,11 +161,10 @@ function addPicturePage(out: PDFDocument, image: PDFImage, orientation: number, 
   const x = (page.getWidth() - w) / 2
   const y = (page.getHeight() - h) / 2
 
-  const [a, b, c, d, e, f] = PLACEMENT[orientation]
   const key = page.node.newXObject('Image', image.ref)
   page.pushOperators(
     pushGraphicsState(),
-    concatTransformationMatrix(a * w, b * h, c * w, d * h, x + e * w, y + f * h),
+    concatTransformationMatrix(...pictureMatrix(orientation, x, y, w, h)),
     drawObject(key),
     popGraphicsState()
   )

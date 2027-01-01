@@ -12,6 +12,8 @@ import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
 import { LanguageProvider } from '@/components/shell/Language'
+import { SheetsTool } from '@/components/sheets/SheetsTool'
+import { StampTool } from '@/components/stamp/StampTool'
 import type { Lang } from '@/lib/words'
 import { choose, pdf, photo, prepareBrowser } from './browser'
 import { hasLatinDigits, leftInEnglish } from './english'
@@ -102,6 +104,8 @@ describe('no English is left', () => {
     ['merge', <MergeTool key="5" />],
     ['compress', <CompressTool key="6" />],
     ['smaller photos', <CompressTool key="7" door="shrink" />],
+    ['page numbers', <StampTool key="11" />],
+    ['pages on one sheet', <SheetsTool key="12" />],
     ['photo', <PhotoStudio key="8" />],
     ['form photo', <PhotoStudio key="9" door="form" />],
     ['background', <PhotoStudio key="10" door="background" />],
@@ -124,6 +128,30 @@ describe('no English is left', () => {
     await userEvent.click(screen.getByRole('button', { name: '৩টি পেজ সেভ করুন' }))
     await screen.findByText('আপনার ফাইল রেডি')
     expect(saved[0].name).toBe('book-pages.pdf')
+    expect(missed()).toEqual([])
+  })
+
+  it('while numbering pages, in Bengali digits from the start', async () => {
+    show(<StampTool />)
+    await choose('PDF বাছুন', await pdf(12, 'notes.pdf'))
+    expect(await screen.findByLabelText('বাংলা, ১ ২ ৩')).toHaveProperty('checked', true)
+    await userEvent.click(screen.getByLabelText('দুটোই'))
+    const from = screen.getByLabelText('কোন পেজ থেকে নম্বর বসবে')
+    await userEvent.clear(from)
+    await userEvent.type(from, '১২')
+    expect(missed()).toEqual([])
+    await ready('PDF সেভ করুন')
+    await userEvent.type(from, '৩')
+    expect((await screen.findByRole('alert')).textContent).toContain('১ থেকে ১২')
+  })
+
+  it('while putting several pages on one sheet', async () => {
+    show(<SheetsTool />)
+    await choose('PDF বাছুন', await pdf(9, 'notes.pdf'))
+    await screen.findByText(/^৯টি পেজ, লাগবে ৫ পাতা/)
+    expect(missed()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'PDF সেভ করুন' }))
+    await screen.findByText('আপনার ফাইল রেডি')
     expect(missed()).toEqual([])
   })
 

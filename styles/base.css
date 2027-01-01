@@ -259,6 +259,16 @@ canvas {
   display: block;
 }
 
+/* A longer list sits in two columns, so it never runs past the bottom of the screen. */
+.nav-list.long {
+  width: 820px;
+}
+
+.nav-list.long.open {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
 .nav-list a {
   display: flex;
   align-items: center;
@@ -1015,7 +1025,9 @@ select.input {
     font-weight: 600;
   }
 
-  .nav-list {
+  .nav-list,
+  .nav-list.long,
+  .nav-list.long.open {
     display: block;
     position: static;
     width: auto;

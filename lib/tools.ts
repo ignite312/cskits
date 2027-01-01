@@ -2,7 +2,7 @@ import type { IconName } from '@/components/ui/Icon'
 import { isImageFile, isPdfFile } from './files'
 import type { Words } from './words'
 
-export type ToolId = 'extract' | 'merge' | 'compress' | 'pictures' | 'photo' | 'form' | 'background' | 'shrink'
+export type ToolId = 'extract' | 'merge' | 'compress' | 'pictures' | 'stamp' | 'sheets' | 'photo' | 'form' | 'background' | 'shrink'
 
 export type Tool = { id: ToolId; href: string; icon: IconName }
 
@@ -12,6 +12,8 @@ export const TOOLS: Record<ToolId, Tool> = {
   merge: { id: 'merge', href: '/merge', icon: 'merge' },
   compress: { id: 'compress', href: '/compress', icon: 'compress' },
   pictures: { id: 'pictures', href: '/pdf-to-pictures', icon: 'pictures' },
+  stamp: { id: 'stamp', href: '/page-numbers', icon: 'stamp' },
+  sheets: { id: 'sheets', href: '/pages-per-sheet', icon: 'sheets' },
   photo: { id: 'photo', href: '/photo', icon: 'photo' },
   form: { id: 'form', href: '/form-photo', icon: 'form' },
   background: { id: 'background', href: '/background', icon: 'background' },
@@ -20,7 +22,7 @@ export const TOOLS: Record<ToolId, Tool> = {
 
 /** The tool list, as people see it. Several doors open the same screen, each ready for its own job. */
 export const SECTIONS: { id: keyof Words['sections']; tools: Tool[] }[] = [
-  { id: 'pdf', tools: [TOOLS.extract, TOOLS.merge, TOOLS.compress, TOOLS.pictures] },
+  { id: 'pdf', tools: [TOOLS.extract, TOOLS.merge, TOOLS.compress, TOOLS.pictures, TOOLS.stamp, TOOLS.sheets] },
   { id: 'photo', tools: [TOOLS.photo, TOOLS.form, TOOLS.background, TOOLS.shrink] },
 ]
 
