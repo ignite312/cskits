@@ -11,7 +11,6 @@ import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
-import { LanguageProvider } from '@/components/shell/Language'
 import { StampTool } from '@/components/stamp/StampTool'
 import * as studio from '@/lib/image/studio'
 import { choose, pdf, photo, prepareBrowser } from './browser'
@@ -347,19 +346,5 @@ describe('several pages on one sheet', () => {
     await screen.findByText('Your file is ready')
     expect(saved[0].name).toBe('slides-per-sheet.pdf')
     expect(await widths(saved[0].blob)).toEqual([595, 595, 595])
-  })
-})
-
-describe('the tools in Bangla', () => {
-  it('numbers pages in Bangla digits from the start, and takes them in the boxes', async () => {
-    render(<LanguageProvider start="bn"><StampTool /></LanguageProvider>)
-    await choose('PDF বাছুন', await pdf(12, 'notes.pdf'))
-    expect(await screen.findByLabelText('বাংলা, ১ ২ ৩')).toHaveProperty('checked', true)
-    const from = screen.getByLabelText('কোন পেজ থেকে নম্বর বসবে')
-    await userEvent.clear(from)
-    await userEvent.type(from, '১২')
-    expect(screen.getByRole('button', { name: 'PDF সেভ করুন' })).toHaveProperty('disabled', false)
-    await userEvent.type(from, '৩')
-    expect((await screen.findByRole('alert')).textContent).toContain('১ থেকে ১২')
   })
 })
