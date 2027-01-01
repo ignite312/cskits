@@ -25,6 +25,7 @@ Everything is in English and in Bangla (বাংলা). The button at the top 
 | [Extract pages](https://kits.srijonproyash.com/extract) | Press the pages you want or type `1-3, 5`. Save them as one PDF, or one PDF per page. |
 | [Merge & arrange](https://kits.srijonproyash.com/merge) | Join PDFs and photos. Drag pages into order, turn, repeat or remove them, and undo. |
 | [Make a PDF smaller](https://kits.srijonproyash.com/compress) | Choose a quality level, or a limit such as 200 KB. Compare before and after side by side. |
+| [Fill & sign](https://kits.srijonproyash.com/fill-and-sign) | Type in the boxes of a form, or put words, ticks and dates anywhere on a page. Draw your signature, type it, or lift it from a photo. |
 | [PDF to pictures](https://kits.srijonproyash.com/pdf-to-pictures) | Save pages as JPG or PNG, sharp enough for a screen or for print. |
 | [Page numbers & watermark](https://kits.srijonproyash.com/page-numbers) | Number the pages in English or Bangla digits, or mark each one with your words or a picture. |
 | [Several pages on one sheet](https://kits.srijonproyash.com/pages-per-sheet) | Print 2, 4, 6, 9 or 16 pages on each sheet of paper, with text still sharp. |
@@ -83,7 +84,7 @@ Then open [http://localhost:3000](http://localhost:3000). No environment variabl
 | `npm run lint` | Checks the code style |
 | `npm run typecheck` | Checks the types |
 
-`dev` and `build` first copy the PDF reader's files from `node_modules` into `public/vendor`. They also download the Anek Bangla font from Google Fonts, so that step needs an internet connection. Visitors to the site never contact Google.
+`dev` and `build` first copy the PDF reader's files from `node_modules` into `public/vendor`. They also download the Anek Bangla and Galada fonts from Google Fonts, so that step needs an internet connection. Visitors to the site never contact Google.
 
 ## How it is built
 
@@ -124,10 +125,10 @@ To change the wording, edit [`en.ts`](lib/words/en.ts) and [`bn.ts`](lib/words/b
 
 - **Quality:** *No quality loss* only packs a file better, so the saving is often small. The other levels save pictures again with less detail. Text in a PDF is never turned into a picture, and a file never comes back bigger.
 - **Cut-outs:** the automatic cut-out looks for a person, and loose hair may need the brush. When nobody is in the photo, it takes away a plain background instead.
-- **Forms:** form fields keep their look after extracting or merging, but can no longer be filled in.
+- **Forms:** form fields keep their look after extracting or merging, but can no longer be filled in. *Fill & sign* makes the boxes you filled in part of the page, and leaves the others open.
 - **LaTeX notes:** the contest notebook reads headings, lists, bold, italics, code and most math. It is not a full LaTeX, so your own macros, packages, tables and pictures are not supported. What it doesn't know is printed as written, and the entry gets a mark so that you can check it.
 - **Printed code:** the notebook's fonts hold Latin, Greek, Cyrillic, Bangla and most signs. Other letters, such as Chinese or emoji, print as a box, and the entry gets a mark.
-- **Signatures:** making a digitally signed PDF smaller breaks its signature. The app warns you when this happens.
+- **Signatures:** *Fill & sign* adds a picture of your signature. It is not a digital signature with a certificate that software can check. Changing a PDF that has one of those breaks it, and the app warns you.
 - **Pages on one sheet:** form answers and notes are printed with the page, but links can no longer be pressed.
 - **Watermarks:** they tell people what a copy is for. A PDF editor can still take one off.
 - **Locked PDFs:** take the password off first. You need to know it: nothing here guesses passwords, and a lost one cannot be recovered.
@@ -143,4 +144,4 @@ The contest notebook is printed in the [DejaVu](https://dejavu-fonts.github.io) 
 
 CSKits is free to use, change and share under the [MIT License](LICENSE), as long as the copyright notice stays with it. Copyright © 2027 Emon Khan.
 
-That covers the app's own code. The person finder in `public/models`, and its description in `lib/image/person-graph.json`, stay under the Apache License 2.0. The fonts in `public/fonts` stay under [their own](public/fonts/notebook/NOTICE.txt). The packages that `npm install` adds and the Anek Bangla font keep their own licenses.
+That covers the app's own code. The person finder in `public/models`, and its description in `lib/image/person-graph.json`, stay under the Apache License 2.0. The fonts in `public/fonts` stay under [their own](public/fonts/notebook/NOTICE.txt). The packages that `npm install` adds and the Anek Bangla and Galada fonts keep their own licenses.

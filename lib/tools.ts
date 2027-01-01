@@ -2,7 +2,7 @@ import type { IconName } from '@/components/ui/Icon'
 import { isImageFile, isPdfFile } from './files'
 import type { Words } from './words'
 
-export type ToolId = 'extract' | 'merge' | 'compress' | 'pictures' | 'stamp' | 'sheets' | 'password' | 'photo' | 'form' | 'background' | 'shrink' | 'notebook'
+export type ToolId = 'extract' | 'merge' | 'compress' | 'fill' | 'pictures' | 'stamp' | 'sheets' | 'password' | 'photo' | 'form' | 'background' | 'shrink' | 'notebook'
 
 export type Tool = { id: ToolId; href: string; icon: IconName }
 
@@ -11,6 +11,7 @@ export const TOOLS: Record<ToolId, Tool> = {
   extract: { id: 'extract', href: '/extract', icon: 'extract' },
   merge: { id: 'merge', href: '/merge', icon: 'merge' },
   compress: { id: 'compress', href: '/compress', icon: 'compress' },
+  fill: { id: 'fill', href: '/fill-and-sign', icon: 'sign' },
   pictures: { id: 'pictures', href: '/pdf-to-pictures', icon: 'pictures' },
   stamp: { id: 'stamp', href: '/page-numbers', icon: 'stamp' },
   sheets: { id: 'sheets', href: '/pages-per-sheet', icon: 'sheets' },
@@ -24,7 +25,7 @@ export const TOOLS: Record<ToolId, Tool> = {
 
 /** The tool list, as people see it. Several doors open the same screen, each ready for its own job. */
 export const SECTIONS: { id: keyof Words['sections']; tools: Tool[] }[] = [
-  { id: 'pdf', tools: [TOOLS.extract, TOOLS.merge, TOOLS.compress, TOOLS.pictures, TOOLS.stamp, TOOLS.sheets, TOOLS.password] },
+  { id: 'pdf', tools: [TOOLS.extract, TOOLS.merge, TOOLS.compress, TOOLS.fill, TOOLS.pictures, TOOLS.stamp, TOOLS.sheets, TOOLS.password] },
   { id: 'photo', tools: [TOOLS.photo, TOOLS.form, TOOLS.background, TOOLS.shrink] },
   { id: 'code', tools: [TOOLS.notebook] },
 ]
@@ -49,6 +50,7 @@ export function suggest(files: File[]): Suggestion[] {
     const extract: Suggestion = { tool: 'extract', title: 'extract', why: 'extractWhy' }
     const rest: Suggestion[] = [
       { tool: 'merge', title: 'arrange', why: 'arrangeWhy' },
+      { tool: 'fill', title: 'fill', why: 'fillWhy' },
       { tool: 'pictures', title: 'pictures', why: 'picturesWhy' },
       { tool: 'stamp', title: 'stamp', why: 'stampWhy' },
       { tool: 'sheets', title: 'sheets', why: 'sheetsWhy' },

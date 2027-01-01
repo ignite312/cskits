@@ -5,6 +5,7 @@ import { PDFDocument } from 'pdf-lib'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CompressTool } from '@/components/compress/CompressTool'
 import { ExtractTool } from '@/components/extract/ExtractTool'
+import { FillTool } from '@/components/fill/FillTool'
 import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
@@ -13,12 +14,16 @@ import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
 import { StampTool } from '@/components/stamp/StampTool'
+import { context2d, makeCanvas } from '@/lib/canvas'
 import * as studio from '@/lib/image/studio'
-import { choose, pdf, photo, prepareBrowser } from './browser'
+import { choose, pdf, photo, prepareBrowser, sample } from './browser'
+import { picturesOn, wordsOn } from './pages'
+import { fileFrom } from './helpers'
 
 const push = vi.hoisted(() => vi.fn())
 const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/' }))
+vi.mock('next/font/google', () => ({ Galada: () => ({ className: '', style: { fontFamily: 'serif' } }) }))
 vi.mock('@/lib/download', () => ({ downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }) }))
 
 beforeAll(prepareBrowser)
@@ -385,5 +390,124 @@ describe('passwords', () => {
     await screen.findByText('Your file is ready')
     expect(saved[1].name).toBe('result-unlocked.pdf')
     expect(await widths(saved[1].blob)).toEqual([301, 302])
+  })
+})
+
+describe('fill and sign', () => {
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+  /** A press on the page itself, in points, because the page has no size here. */
+  const touch = (x: number, y: number) => fireEvent.click(document.querySelector('.paper')!, { clientX: x, clientY: y })
+  const open = async (file: File) => {
+    render(<FillTool />)
+    await choose('Choose a PDF', file)
+    await screen.findByRole('button', { name: 'Signature' }, { timeout: 20_000 })
+  }
+  const save = async () => {
+    await press('Save the PDF')
+    await screen.findByText('Your file is ready', undefined, { timeout: 20_000 })
+  }
+
+  it('fills the boxes of a form, and only saves once something changed', async () => {
+    await open(await sample('form.pdf'))
+    screen.getByText(/^Press a box to fill it in/)
+    expect(screen.getByRole('button', { name: 'Save the PDF' })).toHaveProperty('disabled', true)
+    const name = screen.getByLabelText('Full name')
+    await userEvent.type(name, 'Nusrat Jahan')
+    const help = screen.getByLabelText('Help with events')
+    await userEvent.click(help)
+    expect(help).toHaveProperty('checked', true)
+    await userEvent.click(help)
+    expect(help).toHaveProperty('checked', false)
+    const third = screen.getByLabelText('year: 3')
+    await userEvent.click(third)
+    expect(third).toHaveProperty('checked', true)
+    await save()
+    expect(saved[0].name).toBe('form-filled.pdf')
+    expect((await wordsOn(saved[0].blob)).found.map((word) => word.text)).toContain('Nusrat Jahan')
+  })
+
+  it('puts words where the page is pressed, moves, grows and removes things', async () => {
+    await open(await pdf(2, 'scan.pdf'))
+    screen.getByText(/^This PDF has no boxes/)
+    await press('Text')
+    screen.getByText('Press the page where the words should start.')
+    touch(50, 100)
+    await userEvent.type(screen.getByLabelText('Type here'), 'Hello')
+    await press('Bigger')
+    await press('Blue')
+    expect((screen.getByLabelText('Type here').parentElement as HTMLElement).style.color).toBe('rgb(28, 63, 148)')
+    const words = screen.getByRole('group', { name: 'Text: Hello' })
+    words.focus()
+    await userEvent.keyboard('{ArrowRight}{Shift>}{ArrowDown}{/Shift}')
+
+    await press('Next')
+    await press('Tick')
+    touch(200, 200)
+    await userEvent.keyboard('{Escape}')
+    screen.getByRole('group', { name: 'Tick' }).focus()
+    await userEvent.keyboard('{Delete}')
+    expect(screen.queryByRole('group', { name: 'Tick' })).toBeNull()
+
+    // Nothing typed means nothing kept.
+    await press('Text')
+    touch(20, 20)
+    await press('Previous')
+    await save()
+    const { found, width } = await wordsOn(saved[0].blob, 1)
+    expect(found.map((word) => word.text)).toEqual(['Hello'])
+    expect(found[0].x * width).toBeCloseTo(51, 0)
+    expect((await wordsOn(saved[0].blob, 2)).found).toEqual([])
+  })
+
+  it('signs with a typed name, then lets it be changed for a drawn one', async () => {
+    await open(await pdf(1, 'letter.pdf'))
+    await press('Signature')
+    await userEvent.click(screen.getByRole('tab', { name: 'Type' }))
+    await userEvent.type(screen.getByLabelText('Your name'), 'Nusrat')
+    await press('Use this signature')
+    await screen.findByText('Press the page where the signature should go.')
+    touch(150, 300)
+    const first = screen.getByRole('group', { name: 'Signature' }).querySelector('img')!.src
+
+    await press('Change it')
+    const pad = screen.getByRole('img', { name: 'Draw your signature here' })
+    pad.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 200 }) as DOMRect
+    for (const [type, x, y] of [['Down', 100, 100], ['Move', 200, 60], ['Move', 300, 140], ['Up', 300, 140]] as const) {
+      fireEvent(pad, new MouseEvent(`pointer${type.toLowerCase()}`, { bubbles: true, clientX: x, clientY: y }))
+    }
+    await press('Use this signature')
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Signature' }).querySelector('img')!.src).not.toBe(first))
+    await save()
+    const [picture, ...more] = await picturesOn(saved[0].blob)
+    expect(more).toEqual([])
+    expect((picture.right - picture.left) * 301).toBeCloseTo(150, 0)
+  })
+
+  it('lifts a signature from a photo, and says when there is none in it', async () => {
+    await open(await pdf(1, 'letter.pdf'))
+    await press('Signature')
+    await userEvent.click(screen.getByRole('tab', { name: 'Photo' }))
+    const paper = async (ink: boolean) => {
+      const canvas = makeCanvas(600, 300)
+      const ctx = context2d(canvas)
+      ctx.fillStyle = '#e8e4da'
+      ctx.fillRect(0, 0, 600, 300)
+      ctx.strokeStyle = '#23305e'
+      ctx.lineWidth = 7
+      if (ink) ctx.strokeRect(150, 100, 300, 90)
+      return fileFrom(canvas, 'paper.png', 'image/png')
+    }
+    await choose('Choose the photo', await paper(false))
+    expect((await screen.findByRole('alert')).textContent).toContain('No writing was found')
+    await choose('Choose another photo', await paper(true))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Use this signature' })).toHaveProperty('disabled', false))
+    expect(screen.queryByRole('alert')).toBeNull()
+    await press('Use this signature')
+    await screen.findByText('Press the page where the signature should go.')
+    touch(150, 300)
+    await save()
+    const [picture] = await picturesOn(saved[0].blob)
+    // Cut close to the ink: 300 by 90 and a little edge.
+    expect(((picture.right - picture.left) * 301) / ((picture.bottom - picture.top) * 400)).toBeCloseTo(315 / 105, 0)
   })
 })

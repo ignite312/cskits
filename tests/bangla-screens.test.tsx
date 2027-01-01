@@ -6,6 +6,7 @@ import NotFound from '@/app/not-found'
 import Home from '@/app/page'
 import { CompressTool } from '@/components/compress/CompressTool'
 import { ExtractTool } from '@/components/extract/ExtractTool'
+import { FillTool } from '@/components/fill/FillTool'
 import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
 import { NotebookTool } from '@/components/notebook/NotebookTool'
@@ -22,6 +23,7 @@ import { hasLatinDigits, leftInEnglish } from './english'
 
 const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/' }))
+vi.mock('next/font/google', () => ({ Galada: () => ({ className: '', style: { fontFamily: 'serif' } }) }))
 vi.mock('@/lib/download', () => ({ downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }) }))
 
 beforeAll(prepareBrowser)
@@ -109,6 +111,7 @@ describe('no English is left', () => {
     ['page numbers', <StampTool key="11" />],
     ['pages on one sheet', <SheetsTool key="12" />],
     ['passwords', <PasswordTool key="13" />],
+    ['fill and sign', <FillTool key="14" />],
     ['photo', <PhotoStudio key="8" />],
     ['form photo', <PhotoStudio key="9" door="form" />],
     ['background', <PhotoStudio key="10" door="background" />],
@@ -146,6 +149,21 @@ describe('no English is left', () => {
     await ready('PDF সেভ করুন')
     await userEvent.type(from, '৩')
     expect((await screen.findByRole('alert')).textContent).toContain('১ থেকে ১২')
+  })
+
+  it('while filling in a form and signing it', async () => {
+    show(<FillTool />)
+    await choose('PDF বাছুন', await pdf(2, 'form.pdf'))
+    await userEvent.click(await screen.findByRole('button', { name: 'তারিখ' }, { timeout: 20_000 }))
+    expect(missed()).toEqual([])
+    fireEvent.click(document.querySelector('.paper')!, { clientX: 40, clientY: 40 })
+    expect(screen.getByRole('group', { name: /^লেখা: [০-৯]{2}/ })).toBeTruthy()
+    expect(missed()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'স্বাক্ষর' }))
+    for (const tab of ['আঁকুন', 'টাইপ', 'ছবি']) {
+      await userEvent.click(screen.getByRole('tab', { name: tab }))
+      expect(missed()).toEqual([])
+    }
   })
 
   it('while putting several pages on one sheet', async () => {
