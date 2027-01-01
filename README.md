@@ -38,7 +38,11 @@ KagojKit gets documents and photos ready to send: pick pages out of a PDF, join 
 
 Ready sizes include Bangladeshi job form photos and signatures, 35 × 45 mm passport photos, US visa photos and 2 × 2 inch photos. Requirements change, so check the form before you send.
 
-<!-- screens -->
+<p align="center">
+<a href="https://kits.srijonproyash.com/merge"><img src="docs/merge.webp" alt="Merge &amp; arrange on a computer: nine numbered pages from a PDF and a photo, with buttons to move, turn, repeat or remove the chosen page" width="73%"></a>
+<a href="https://kits.srijonproyash.com/merge"><img src="docs/merge-phone.webp" alt="The same pages in Merge &amp; arrange on a phone-sized screen" width="24.5%"></a>
+<br><em>Merge &amp; arrange on a wide screen and a narrow one</em>
+</p>
 
 ## Privacy
 
@@ -95,12 +99,12 @@ tests/          unit and screen tests
 workers/        shrinking runs here, so the page stays responsive
 ```
 
-The eight tools share four screens. Each page opens its screen ready for one job through a `door` prop, so a fix in one place reaches every tool that uses it.
+The eight tools share four screens. Except for merge, which has its own, each page opens its screen ready for one job through a `door` prop, so a fix in one place reaches every tool that uses it.
 
 ## Good to know
 
 - **Quality:** *No quality loss* only packs a file better, so the saving is often small. The other levels save pictures again with less detail. Text in a PDF is never turned into a picture, and a file never comes back bigger.
-- **Cut-outs:** the automatic cut-out finds people only, and loose hair may need the brush. For objects, use *Something on a plain background*.
+- **Cut-outs:** the automatic cut-out looks for a person, and loose hair may need the brush. A photo with nobody in it works only when the background is plain enough.
 - **Forms:** form fields keep their look after extracting or merging, but can no longer be filled in.
 - **Signatures:** making a digitally signed PDF smaller breaks its signature. The app warns you when this happens.
 - **Locked PDFs:** remove the password first.
