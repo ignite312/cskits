@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { PDFDocument } from 'pdf-lib'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CompressTool } from '@/components/compress/CompressTool'
+import { ExtractTool } from '@/components/extract/ExtractTool'
+import { HomeDrop } from '@/components/home/HomeDrop'
+import { MergeTool } from '@/components/merge/MergeTool'
+import { PhotoStudio } from '@/components/photo/PhotoStudio'
+import { HandoffProvider } from '@/components/shell/Handoff'
+import { fileFrom, scene } from './helpers'
+
+const push = vi.hoisted(() => vi.fn())
+const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/' }))
+vi.mock('@/lib/download', () => ({ downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }) }))
+
+beforeAll(async () => {
+  // jsdom's own files can't be read back, so use Node's.
+  Object.assign(globalThis, await import('node:buffer').then(({ Blob, File }) => ({ Blob, File })))
+  // pdf.js runs its worker code in this thread when it finds it here.
+  ;(globalThis as Record<string, unknown>).pdfjsWorker = await import('pdfjs-dist/build/pdf.worker.js' as string)
+
+  // Give jsdom's canvas elements real pixels.
+  type Real = OffscreenCanvas & { inner: unknown }
+  const real = new WeakMap<HTMLCanvasElement, Real>()
+  const of = (element: HTMLCanvasElement) => {
+    let canvas = real.get(element)
+    if (!canvas || canvas.width !== Math.max(1, element.width) || canvas.height !== Math.max(1, element.height)) {
+      canvas = new OffscreenCanvas(element.width, element.height) as Real
+      real.set(element, canvas)
+    }
+    return canvas
+  }
+  Object.defineProperty(HTMLCanvasElement.prototype, 'inner', { get(this: HTMLCanvasElement) { return of(this).inner } })
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) { return of(this).getContext('2d') } as never
+  HTMLCanvasElement.prototype.toBlob = function (done, type, quality) { void of(this).convertToBlob({ type, quality }).then(done) }
+  let n = 0
+  URL.createObjectURL = () => `blob:test/${++n}`
+  URL.revokeObjectURL = () => {}
+  const { readFileSync } = await import('node:fs')
+  globalThis.fetch = vi.fn(async () => new Response(readFileSync('public/models/person.bin')))
+})
+beforeEach(() => {
+  saved.length = 0
+  push.mockClear()
+})
+afterEach(cleanup)
+
+async function pdf(pages: number, name: string, width = 300) {
+  const doc = await PDFDocument.create()
+  for (let i = 1; i <= pages; i++) doc.addPage([width + i, 400])
+  return new File([(await doc.save()) as BlobPart], name, { type: 'application/pdf' })
+}
+const photo = (w = 400, h = 300, name = 'me.jpg') => fileFrom(scene(w, h), name, 'image/jpeg')
+const widths = async (blob: Blob) => (await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()))).getPages().map((p) => Math.round(p.getWidth()))
+const choose = (label: string, files: File | File[]) => userEvent.upload(screen.getByLabelText(label, { selector: 'input' }), files)
+
+describe('home', () => {
+  it('suggests tools for what was dropped and opens one with the files', async () => {
+    render(<HandoffProvider><HomeDrop /></HandoffProvider>)
+    await choose('Choose files', await photo())
+    const first = (await screen.findAllByRole('button', { name: /Get the exact size/ }))[0]
+    await userEvent.click(first)
+    expect(push).toHaveBeenCalledWith('/photo')
+  })
+})
+
+describe('extract pages', () => {
+  it('picks by pressing and by typing, and saves those pages', async () => {
+    render(<ExtractTool />)
+    await choose('Choose a PDF', await pdf(6, 'book.pdf'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Page 2' }))
+    expect(screen.getByLabelText('Pages')).toHaveProperty('value', '2')
+    fireEvent.click(screen.getByRole('button', { name: 'Page 4' }), { shiftKey: true })
+    expect(screen.getByLabelText('Pages')).toHaveProperty('value', '2-4')
+    await userEvent.clear(screen.getByLabelText('Pages'))
+    await userEvent.type(screen.getByLabelText('Pages'), '1, 5-6')
+    await userEvent.click(screen.getByRole('button', { name: 'Save 3 pages' }))
+    await screen.findByText('Your file is ready')
+    expect(saved[0].name).toBe('book-pages.pdf')
+    expect(await widths(saved[0].blob)).toEqual([301, 305, 306])
+  })
+
+  it('explains a file it cannot open', async () => {
+    render(<ExtractTool />)
+    await choose('Choose a PDF', new File(['not a pdf'], 'bad.pdf', { type: 'application/pdf' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('bad.pdf')
+  })
+})
+
+describe('merge and arrange', () => {
+  const places = () => screen.getAllByRole('button', { name: /^Place \d/ }).map((b) => b.getAttribute('aria-label')!.replace(/^Place \d+: /, ''))
+
+  it('mixes files, moves, turns, repeats, removes, undoes and saves', async () => {
+    render(<MergeTool />)
+    await choose('Choose files', [await pdf(2, 'a.pdf'), await pdf(1, 'b.pdf', 500), await photo()])
+    await screen.findByText('4 pages from 3 files')
+    expect(places()).toEqual(['page 1 of a.pdf', 'page 2 of a.pdf', 'page 1 of b.pdf', 'me.jpg'])
+
+    await userEvent.click(screen.getByRole('button', { name: /^Place 3/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Earlier' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Earlier' }))
+    expect(places()[0]).toBe('page 1 of b.pdf')
+    await userEvent.click(screen.getByRole('button', { name: 'Turn right' }))
+    expect(places()[0]).toBe('page 1 of b.pdf, turned 90 degrees')
+    await userEvent.click(screen.getByRole('button', { name: 'Repeat' }))
+    expect(places().length).toBe(5)
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(places().length).toBe(4)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }))
+    expect(places()).toEqual(['page 1 of b.pdf, turned 90 degrees', 'me.jpg'])
+    await userEvent.click(screen.getByRole('button', { name: 'Save 2 pages' }))
+    await screen.findByText('Your file is ready')
+    const doc = await PDFDocument.load(new Uint8Array(await saved[0].blob.arrayBuffer()))
+    expect(doc.getPage(0).getRotation().angle).toBe(90)
+    expect(doc.getPageCount()).toBe(2)
+  })
+
+  it('drags a page with the mouse, and a press does not drag', async () => {
+    render(<MergeTool />)
+    await choose('Choose files', await pdf(3, 'a.pdf'))
+    const faces = await screen.findAllByRole('button', { name: /^Place \d/ })
+    // jsdom has no layout, so say what is under the pointer.
+    faces[2].getBoundingClientRect = () => ({ left: 200, width: 100 }) as DOMRect
+    document.elementsFromPoint = () => [faces[2]]
+    const at = (type: string, x: number) => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 50 })
+      Object.assign(event, { pointerId: 1, pointerType: 'mouse' })
+      return event
+    }
+    act(() => void faces[0].dispatchEvent(at('pointerdown', 10)))
+    act(() => void window.dispatchEvent(at('pointermove', 280)))
+    act(() => void window.dispatchEvent(at('pointermove', 290)))
+    act(() => void window.dispatchEvent(at('pointerup', 290)))
+    await waitFor(() => expect(places()).toEqual(['page 2 of a.pdf', 'page 3 of a.pdf', 'page 1 of a.pdf']))
+  })
+
+  it('leaves out files that are not PDFs or pictures, and says so', async () => {
+    render(<MergeTool />)
+    fireEvent.change(screen.getByLabelText('Choose files', { selector: 'input' }), { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } })
+    expect((await screen.findByRole('alert')).textContent).toContain('notes.txt is not a PDF')
+  })
+})
+
+describe('make smaller', () => {
+  it('shrinks, then reworks the file when the setting changes', async () => {
+    render(<CompressTool />)
+    const file = await photo(900, 700)
+    await choose('Choose files', file)
+    const save = await screen.findByRole('button', { name: 'Save the file' })
+    await waitFor(() => expect(save).toHaveProperty('disabled', false), { timeout: 20_000 })
+    await userEvent.click(save)
+    expect(saved[0].blob.size).toBeLessThan(file.size)
+
+    await userEvent.click(screen.getByLabelText(/Under a size I choose/))
+    const box = screen.getByLabelText('Each file no bigger than')
+    await userEvent.clear(box)
+    await userEvent.type(box, '30')
+    await waitFor(() => expect(save).toHaveProperty('disabled', true))
+    await waitFor(() => expect(save).toHaveProperty('disabled', false), { timeout: 20_000 })
+    await userEvent.click(save)
+    expect(saved[1].blob.size).toBeLessThanOrEqual(30_000)
+  })
+})
+
+describe('photo studio', () => {
+  const size = async (blob: Blob) => {
+    const picture = await createImageBitmap(blob)
+    return [picture.width, picture.height]
+  }
+  const ready = () => waitFor(() => expect(screen.getByRole('button', { name: 'Save the picture' })).toHaveProperty('disabled', false), { timeout: 20_000 })
+
+  it('makes the exact pixels and stays under the limit of a form', async () => {
+    render(<PhotoStudio />)
+    await choose('Choose a photo', await photo(800, 600))
+    await userEvent.selectOptions(await screen.findByLabelText('What is it for?'), 'bd-photo')
+    expect(screen.getByLabelText('No bigger than, in KB')).toHaveProperty('value', '100')
+    await ready()
+    await userEvent.click(screen.getByRole('button', { name: 'Save the picture' }))
+    await screen.findByText(/Saved me-300x300.jpg/)
+    expect(await size(saved[0].blob)).toEqual([300, 300])
+    expect(saved[0].blob.size).toBeLessThanOrEqual(100_000)
+  })
+
+  it('crops with the keyboard, turns, and lets one side follow the other', async () => {
+    render(<PhotoStudio />)
+    await choose('Choose a photo', await photo(800, 600))
+    const box = await screen.findByLabelText(/^Crop area/)
+    for (let i = 0; i < 25; i++) fireEvent.keyDown(box, { key: 'ArrowLeft', shiftKey: true })
+    expect(screen.getByLabelText('Width')).toHaveProperty('value', '600')
+    await userEvent.click(screen.getByRole('button', { name: 'Turn right' }))
+    expect(screen.getByLabelText('Width')).toHaveProperty('value', '600')
+    fireEvent.change(screen.getByLabelText('Width'), { target: { value: '150' } })
+    expect(screen.getByLabelText('Height')).toHaveProperty('value', '150')
+    await ready()
+    await userEvent.click(screen.getByRole('button', { name: 'Save the picture' }))
+    await waitFor(() => expect(saved.length).toBe(1))
+    expect(await size(saved[0].blob)).toEqual([150, 150])
+  })
+
+  it('clears the background into a PNG and says when nobody is in the photo', async () => {
+    render(<PhotoStudio />)
+    await choose('Choose a photo', await photo(400, 300))
+    await userEvent.click(await screen.findByLabelText('Nothing'))
+    await screen.findByText(/No person was found/, undefined, { timeout: 20_000 })
+    expect(screen.getByLabelText('Kind of file')).toHaveProperty('value', 'png')
+    await userEvent.click(screen.getByLabelText(/Something on a plain background/))
+    await ready()
+    await userEvent.click(screen.getByRole('button', { name: 'Save the picture' }))
+    await waitFor(() => expect(saved[0]?.blob.type).toBe('image/png'))
+  })
+
+  it('offers print sheets for a passport photo', async () => {
+    render(<PhotoStudio />)
+    await choose('Choose a photo', await photo(900, 1100))
+    await userEvent.selectOptions(await screen.findByLabelText('What is it for?'), 'passport')
+    const sheet = await screen.findByRole('button', { name: /on A4/ })
+    await userEvent.click(sheet)
+    await waitFor(() => expect(saved[0]?.name).toBe('me-a4-sheet.pdf'))
+  })
+})

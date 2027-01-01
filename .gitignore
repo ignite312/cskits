@@ -64,3 +64,6 @@ Icon?
 
 # optional package manager artifacts
 package-lock.json.bak
+
+# copied from node_modules by scripts/copy-assets.mjs
+/public/vendor/
