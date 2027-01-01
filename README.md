@@ -6,7 +6,7 @@
 
 **PDF and photo tools that run in your browser. Your files never leave your device.**
 
-[Open CSKits](https://kits.srijonproyash.com) · [Tools](#tools) · [Privacy](#privacy) · [Run it yourself](#run-it-yourself) · [Report a problem](https://github.com/ignite312/kagojkit/issues)
+[Open CSKits](https://kits.srijonproyash.com) · [Tools](#tools) · [Privacy](#privacy) · [Run it yourself](#run-it-yourself) · [Report a problem](https://github.com/ignite312/cskits/issues)
 
 <a href="https://kits.srijonproyash.com"><img src="docs/home.webp" alt="The CSKits home page: a large Choose files button, a button that switches to Bangla, and all the PDF, photo and code tools listed below" width="880"></a>
 
@@ -69,8 +69,8 @@ Add a folder, files, a zip or pasted code, then rename, drag, edit or leave out 
 You need [Node.js](https://nodejs.org) 20.19 or later, or 22.12 or later.
 
 ```bash
-git clone https://github.com/ignite312/kagojkit.git
-cd kagojkit
+git clone https://github.com/ignite312/cskits.git
+cd cskits
 npm install
 npm run dev
 ```
