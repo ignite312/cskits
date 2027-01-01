@@ -350,6 +350,7 @@ export function FillTool() {
           file={finished}
           page={page}
           title={w.ui.pageOf(page, book?.count ?? 1)}
+          place={[page, book?.count ?? 1]}
           onClose={() => {
             closePdf(finished)
             setFinished(null)
