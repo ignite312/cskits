@@ -201,6 +201,10 @@
   margin-top: 16px;
 }
 
+.stack.one {
+  max-width: 620px;
+}
+
 .after {
   margin-top: 12px;
 }

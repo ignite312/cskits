@@ -51,7 +51,7 @@ async function load(file: File): Promise<PDFDocumentProxy> {
   // Some PDFs open without a password but are still encrypted, and cannot be edited.
   if (await doc.getPermissions()) {
     void task.destroy()
-    throw new LockedPdfError(file.name)
+    throw new LockedPdfError(file.name, true)
   }
   return doc
 }

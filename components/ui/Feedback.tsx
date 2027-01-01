@@ -1,6 +1,10 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef } from 'react'
+import { useWords } from '@/components/shell/Language'
+import { TOOLS } from '@/lib/tools'
+import { tell, type Said } from '@/lib/words'
 
 export function Progress({ label, value }: { label: string; value: number }) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
@@ -21,6 +25,17 @@ export function Problem({ children }: { children: React.ReactNode }) {
     <p className="problem" role="alert">
       {children}
     </p>
+  )
+}
+
+/** What went wrong, in the language on screen. A locked PDF also gets the way to the tool that opens it. */
+export function Trouble({ said }: { said?: Said | null | false }) {
+  const w = useWords()
+  if (!said) return null
+  return (
+    <Problem>
+      {tell(w, said)} {said[0] === 'lockedPdf' && <Link href={TOOLS.password.href}>{w.offers.unlock}</Link>}
+    </Problem>
   )
 }
 

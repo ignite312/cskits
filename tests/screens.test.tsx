@@ -8,6 +8,7 @@ import { ExtractTool } from '@/components/extract/ExtractTool'
 import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
+import { PasswordTool } from '@/components/password/PasswordTool'
 import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
@@ -346,5 +347,43 @@ describe('several pages on one sheet', () => {
     await screen.findByText('Your file is ready')
     expect(saved[0].name).toBe('slides-per-sheet.pdf')
     expect(await widths(saved[0].blob)).toEqual([595, 595, 595])
+  })
+})
+
+describe('passwords', () => {
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+
+  it('locks a PDF once both passwords agree, then another tool sends people here to unlock it', async () => {
+    render(<PasswordTool />)
+    await choose('Choose a PDF', await pdf(2, 'result.pdf'))
+    await userEvent.type(await screen.findByLabelText('Password', undefined, { timeout: 20_000 }), 'river stone')
+    await userEvent.type(screen.getByLabelText('The same password again'), 'river ston')
+    expect(screen.getByRole('button', { name: 'Save with the password' })).toHaveProperty('disabled', true)
+    screen.getByText('The two are not the same yet.')
+    await userEvent.type(screen.getByLabelText('The same password again'), 'e')
+    await press('Save with the password')
+    await screen.findByText('Your file is ready', undefined, { timeout: 20_000 })
+    expect(saved[0].name).toBe('result-locked.pdf')
+    const locked = new File([saved[0].blob as BlobPart], saved[0].name, { type: 'application/pdf' })
+    cleanup()
+
+    render(<SheetsTool />)
+    await choose('Choose a PDF', locked)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('result-locked.pdf is locked')
+    expect(screen.getByRole('link', { name: 'Take the password off' }).getAttribute('href')).toBe('/password')
+    cleanup()
+
+    render(<PasswordTool />)
+    await choose('Choose a PDF', locked)
+    const box = await screen.findByLabelText('Password')
+    expect(screen.queryByLabelText('The same password again')).toBeNull()
+    await userEvent.type(box, 'river')
+    await press('Save without the password')
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('does not open this PDF'))
+    await userEvent.type(box, ' stone{Enter}')
+    await screen.findByText('Your file is ready')
+    expect(saved[1].name).toBe('result-unlocked.pdf')
+    expect(await widths(saved[1].blob)).toEqual([301, 302])
   })
 })

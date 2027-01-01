@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useOpenTool, useRecentFiles, useSentFiles } from '@/components/shell/Handoff'
 import { useWords } from '@/components/shell/Language'
 import { FileAct } from '@/components/ui/DropCircle'
-import { Problem, Progress } from '@/components/ui/Feedback'
+import { Problem, Progress, Trouble } from '@/components/ui/Feedback'
 import { Act, Icon } from '@/components/ui/Icon'
 import { PageDrop } from '@/components/ui/PageDrop'
 import { SaveBar } from '@/components/ui/SaveBar'
@@ -135,7 +135,7 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
             onFiles: add,
           }}
           fits={(file) => isPdfOrImage(file) && isPdfFile(file) === (door === 'compress')}
-          problem={<Problem>{problem && tell(w, problem)}</Problem>}
+          problem={<Trouble said={problem} />}
           points={w.compress.points}
         />
       ) : (
@@ -188,7 +188,7 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
                 </div>
               )}
 
-              <Problem>{problem && tell(w, problem)}</Problem>
+              <Trouble said={problem} />
               <ul className="shrink-list">
                 {rows.map((row) => {
                   const fresh = row.key === `${settledKey}:${row.asJpg}` && key === settledKey
@@ -204,7 +204,7 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
                         ) : !fresh ? (
                           <p className="help">{w.compress.waiting(row.file.size)}</p>
                         ) : row.state === 'failed' ? (
-                          <Problem>{row.problem && tell(w, row.problem)}</Problem>
+                          <Trouble said={row.problem} />
                         ) : (
                           row.result && (
                             <>

@@ -1,7 +1,11 @@
 import { Told } from '@/lib/errors'
 
 export class LockedPdfError extends Told {
-  constructor(name: string) {
+  /** `limits` is true when the file opens without a password but only allows some things, like printing. */
+  constructor(
+    name: string,
+    readonly limits = false
+  ) {
     super('lockedPdf', name)
     this.name = 'LockedPdfError'
   }
