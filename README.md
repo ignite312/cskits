@@ -8,7 +8,7 @@
 
 [Open CSKits](https://kits.srijonproyash.com) · [Tools](#tools) · [Privacy](#privacy) · [Run it yourself](#run-it-yourself) · [Report a problem](https://github.com/ignite312/kagojkit/issues)
 
-<a href="https://kits.srijonproyash.com"><img src="docs/home.webp" alt="The CSKits home page: a large Choose files button, with four PDF tools and four photo tools listed below it" width="880"></a>
+<a href="https://kits.srijonproyash.com"><img src="docs/home.webp" alt="The CSKits home page: a large Choose files button, a button that switches to Bangla, and the PDF and photo tools listed below" width="880"></a>
 
 </div>
 
