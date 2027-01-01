@@ -8,11 +8,11 @@
 
 [Open CSKits](https://kits.srijonproyash.com) · [Tools](#tools) · [Privacy](#privacy) · [Run it yourself](#run-it-yourself) · [Report a problem](https://github.com/ignite312/kagojkit/issues)
 
-<a href="https://kits.srijonproyash.com"><img src="docs/home.webp" alt="The CSKits home page: a large Choose files button, a button that switches to Bangla, and the PDF and photo tools listed below" width="880"></a>
+<a href="https://kits.srijonproyash.com"><img src="docs/home.webp" alt="The CSKits home page: a large Choose files button, a button that switches to Bangla, and all the PDF, photo and code tools listed below" width="880"></a>
 
 </div>
 
-CSKits gets documents and photos ready to send: pick pages out of a PDF, join several files into one, fit a file under an upload limit, or make a photo the exact size a form asks for. There is no account and nothing to install. Drop a file on the home page and it suggests the tools that suit it.
+CSKits gets documents and photos ready to send: pick pages out of a PDF, join several files into one, fit a file under an upload limit, or make a photo the exact size a form asks for. It also turns a folder of code into a contest notebook that is ready to print. There is no account and nothing to install. Drop a file on the home page and it suggests the tools that suit it.
 
 Everything is in English and in Bangla (বাংলা). The button at the top of every page switches between them and remembers the choice. Page numbers and sizes can be typed in either kind of digits.
 
@@ -104,7 +104,7 @@ Then open [http://localhost:3000](http://localhost:3000). No environment variabl
 ```text
 app/            one folder per page, plus the home page
   bn/           the same pages in Bangla, served to people who chose it
-components/     the screens: extract, merge, compress, photo, and shared parts
+components/     the screens, a folder for each kind of tool, and the shared parts
 hooks/          small React helpers
 lib/
   pdf/          open, draw, build and shrink PDFs
