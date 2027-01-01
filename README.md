@@ -92,7 +92,7 @@ lib/
   pdf/          open, draw, build and shrink PDFs
   image/        decode, crop, cut out, resize and save pictures
   tools.ts      the list of tools, and what the home page suggests
-public/models/  the model that finds people, with its licence
+public/models/  the model that finds people, with its license
 scripts/        copies the PDF reader's files before dev and build
 styles/         base.css for shared parts, tools.css for each screen
 tests/          unit and screen tests
@@ -113,3 +113,9 @@ The eight tools share four screens. Except for merge, which has its own, each pa
 ## Credits
 
 The person finder uses the weights of Google's MediaPipe selfie segmenter, under the [Apache License 2.0](public/models/LICENSE.txt). [NOTICE.txt](public/models/NOTICE.txt) says what was changed.
+
+## License
+
+KagojKit is free to use, change and share under the [MIT License](LICENSE), as long as the copyright notice stays with it. Copyright © 2027 Emon Khan.
+
+That covers the app's own code. The person finder in `public/models`, and its description in `lib/image/person-graph.json`, stay under the Apache License 2.0. The packages that `npm install` adds and the Anek Bangla font keep their own licenses.
