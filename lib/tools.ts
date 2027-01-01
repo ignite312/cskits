@@ -2,7 +2,7 @@ import type { IconName } from '@/components/ui/Icon'
 import { isImageFile, isPdfFile } from './files'
 import type { Words } from './words'
 
-export type ToolId = 'extract' | 'merge' | 'compress' | 'pictures' | 'stamp' | 'sheets' | 'photo' | 'form' | 'background' | 'shrink' | 'notebook'
+export type ToolId = 'extract' | 'merge' | 'compress' | 'pictures' | 'stamp' | 'sheets' | 'password' | 'photo' | 'form' | 'background' | 'shrink' | 'notebook'
 
 export type Tool = { id: ToolId; href: string; icon: IconName }
 
@@ -14,6 +14,7 @@ export const TOOLS: Record<ToolId, Tool> = {
   pictures: { id: 'pictures', href: '/pdf-to-pictures', icon: 'pictures' },
   stamp: { id: 'stamp', href: '/page-numbers', icon: 'stamp' },
   sheets: { id: 'sheets', href: '/pages-per-sheet', icon: 'sheets' },
+  password: { id: 'password', href: '/password', icon: 'locked' },
   photo: { id: 'photo', href: '/photo', icon: 'photo' },
   form: { id: 'form', href: '/form-photo', icon: 'form' },
   background: { id: 'background', href: '/background', icon: 'background' },
@@ -23,7 +24,7 @@ export const TOOLS: Record<ToolId, Tool> = {
 
 /** The tool list, as people see it. Several doors open the same screen, each ready for its own job. */
 export const SECTIONS: { id: keyof Words['sections']; tools: Tool[] }[] = [
-  { id: 'pdf', tools: [TOOLS.extract, TOOLS.merge, TOOLS.compress, TOOLS.pictures, TOOLS.stamp, TOOLS.sheets] },
+  { id: 'pdf', tools: [TOOLS.extract, TOOLS.merge, TOOLS.compress, TOOLS.pictures, TOOLS.stamp, TOOLS.sheets, TOOLS.password] },
   { id: 'photo', tools: [TOOLS.photo, TOOLS.form, TOOLS.background, TOOLS.shrink] },
   { id: 'code', tools: [TOOLS.notebook] },
 ]
@@ -49,6 +50,9 @@ export function suggest(files: File[]): Suggestion[] {
     const rest: Suggestion[] = [
       { tool: 'merge', title: 'arrange', why: 'arrangeWhy' },
       { tool: 'pictures', title: 'pictures', why: 'picturesWhy' },
+      { tool: 'stamp', title: 'stamp', why: 'stampWhy' },
+      { tool: 'sheets', title: 'sheets', why: 'sheetsWhy' },
+      { tool: 'password', title: 'password', why: 'passwordWhy' },
     ]
     return pdfs[0].size > 5_000_000 ? [smaller, extract, ...rest] : [extract, smaller, ...rest]
   }

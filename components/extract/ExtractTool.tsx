@@ -6,7 +6,7 @@ import { useWords } from '@/components/shell/Language'
 import { Choices } from '@/components/ui/Choices'
 import { Done, type Saved } from '@/components/ui/Done'
 import { FileAct } from '@/components/ui/DropCircle'
-import { Problem, Progress } from '@/components/ui/Feedback'
+import { Progress, Trouble } from '@/components/ui/Feedback'
 import { Act, Icon } from '@/components/ui/Icon'
 import { PageDrop } from '@/components/ui/PageDrop'
 import { PageViewer } from '@/components/ui/PageViewer'
@@ -140,7 +140,7 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
         <Start
           drop={{ title: w.extract.choose, hint: w.extract.hint, accept: ACCEPT_PDF, multiple: false, busy: opening, onFiles: open }}
           fits={isPdfFile}
-          problem={<Problem>{problem && tell(w, problem)}</Problem>}
+          problem={<Trouble said={problem} />}
           points={door === 'pictures' ? w.extract.picturePoints : w.extract.points}
         />
       )}
@@ -217,7 +217,7 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
               </>
             )}
           </p>
-          <Problem>{problem && tell(w, problem)}</Problem>
+          <Trouble said={problem} />
 
           <ol className="pages" style={{ marginTop: 28 }}>
             {all.map((n) => (

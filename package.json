@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "fontkit": "^3.1.1",
     "mathjax-full": "^3.2.2",
     "next": "15.5.31",

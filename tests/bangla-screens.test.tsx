@@ -13,6 +13,7 @@ import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
 import { LanguageProvider } from '@/components/shell/Language'
+import { PasswordTool } from '@/components/password/PasswordTool'
 import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { StampTool } from '@/components/stamp/StampTool'
 import type { Lang } from '@/lib/words'
@@ -107,6 +108,7 @@ describe('no English is left', () => {
     ['smaller photos', <CompressTool key="7" door="shrink" />],
     ['page numbers', <StampTool key="11" />],
     ['pages on one sheet', <SheetsTool key="12" />],
+    ['passwords', <PasswordTool key="13" />],
     ['photo', <PhotoStudio key="8" />],
     ['form photo', <PhotoStudio key="9" door="form" />],
     ['background', <PhotoStudio key="10" door="background" />],
@@ -153,6 +155,26 @@ describe('no English is left', () => {
     expect(missed()).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'PDF সেভ করুন' }))
     await screen.findByText('আপনার ফাইল রেডি')
+    expect(missed()).toEqual([])
+  })
+
+  it('while putting a password on, and taking it off', async () => {
+    show(<PasswordTool />)
+    await choose('PDF বাছুন', await pdf(2, 'result.pdf'))
+    await userEvent.type(await screen.findByLabelText('পাসওয়ার্ড'), 'নদী')
+    await userEvent.type(screen.getByLabelText('একই পাসওয়ার্ড আরেকবার'), 'ন')
+    expect(missed()).toEqual([])
+    await userEvent.type(screen.getByLabelText('একই পাসওয়ার্ড আরেকবার'), 'দী')
+    await userEvent.click(screen.getByRole('button', { name: 'পাসওয়ার্ডসহ সেভ করুন' }))
+    await screen.findByText('আপনার ফাইল রেডি', undefined, { timeout: 20_000 })
+    expect(missed()).toEqual([])
+    cleanup()
+
+    show(<PasswordTool />)
+    await choose('PDF বাছুন', new File([saved[0].blob as BlobPart], 'result.pdf', { type: 'application/pdf' }))
+    await userEvent.type(await screen.findByLabelText('পাসওয়ার্ড'), 'নদ')
+    await userEvent.click(screen.getByRole('button', { name: 'পাসওয়ার্ড ছাড়া সেভ করুন' }))
+    await screen.findByRole('alert')
     expect(missed()).toEqual([])
   })
 

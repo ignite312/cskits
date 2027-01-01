@@ -65,6 +65,11 @@ export const en = {
       line: 'Use less paper when you print',
       about: 'Print 2, 4, 6, 9 or 16 pages of a PDF on each sheet of paper. Nothing is uploaded.',
     },
+    password: {
+      name: 'Add or remove a password',
+      line: 'Lock a PDF, or unlock one you can open',
+      about: 'Put a password on a PDF, or take off one you know. Nothing is uploaded, not even the password.',
+    },
     photo: {
       name: 'Resize & crop',
       line: 'Exact pixels, mm, percent or shape',
@@ -121,6 +126,9 @@ export const en = {
     stampWhy: 'On every page, in English or Bangla.',
     sheets: 'Print several pages on one sheet',
     sheetsWhy: 'Saves paper.',
+    password: 'Put a password on it',
+    passwordWhy: 'Only people who know it can open the file.',
+    unlock: 'Take the password off',
     resize: 'Resize or crop',
     resizeWhy: 'Get the exact size you need.',
     form: 'Make a passport or form photo',
@@ -321,7 +329,7 @@ export const en = {
 
   stamp: {
     points: [
-      ['Page numbers', 'in any corner or the middle, in English or Bangla digits.'],
+      ['Page numbers', 'at the top or bottom, in English or Bangla digits.'],
       ['A watermark', 'from your own words or a picture, as faint or as strong as you like.'],
       ['See it on the page', 'before you save. What is already there is not changed.'],
     ],
@@ -386,6 +394,28 @@ export const en = {
     sum: (pages: number, sheets: number) => `${plural(pages, 'page')} on ${plural(sheets, 'sheet')}.`,
     bothSides: (papers: number) => `Printed on both sides, that is ${plural(papers, 'piece')} of paper.`,
     sheetOf: (n: number, count: number) => `Sheet ${n} of ${count}`,
+  },
+
+  password: {
+    points: [
+      ['Add a password', 'so that only people who know it can open the PDF.'],
+      ['Remove a password', 'you already know, so you need not type it every time.'],
+      ['It stays with you.', 'The password is never sent or kept anywhere, so nobody can find it for you later.'],
+    ],
+    hasOne: 'This PDF has a password. Type it once, and save a copy that opens without it.',
+    hasLimits: 'This PDF opens without a password, but printing, copying or editing is limited. To lift that, type the password the limits were set with.',
+    addLead: 'Choose a password for this PDF. The file on your device stays as it is, and you save a locked copy.',
+    password: 'Password',
+    repeat: 'The same password again',
+    show: 'Show the password',
+    lost: 'Write it down somewhere safe. If it is lost, nobody can open the locked copy again, and we cannot either.',
+    short: 'Short passwords are quick to guess. Use 8 letters or more, or a few words together.',
+    plainKeys: 'Some PDF readers cannot take letters like these in a password. English letters and numbers work everywhere.',
+    differ: 'The two are not the same yet.',
+    lock: 'Save with the password',
+    unlock: 'Save without the password',
+    locking: 'Locking the PDF',
+    unlocking: 'Opening the PDF',
   },
 
   photo: {
@@ -637,7 +667,7 @@ export const en = {
     tooBigHere: (name: string) => `${name} was too big for this device to work on.`,
     heic: (name: string) => `This browser can't open HEIC photos. Save ${name} as JPG first, or open this page in Safari.`,
     badPicture: (name: string) => `${name} could not be opened as a picture.`,
-    lockedPdf: (name: string) => `${name} is protected. Open it in your PDF reader, save a copy without the protection, then add that copy.`,
+    lockedPdf: (name: string) => `${name} is locked with a password. Take it off first, then bring the new copy here.`,
     badPdf: (name: string) => `${name} could not be opened. It may be damaged or not really a PDF.`,
     helperNotLoaded: 'The cut-out helper could not be loaded. Check your connection and try again.',
     sheetTooSmall: (paper: 'a4' | '4x6') => `One photo is bigger than ${paper === 'a4' ? 'A4' : '4 × 6 in'} paper.`,
@@ -661,6 +691,11 @@ export const en = {
     signed: 'This PDF is digitally signed. Making it smaller breaks the signature, so send the original if the signature matters.',
     badZip: (name: string) => `${name} could not be opened. Zip the folder again and try once more.`,
     lockedZip: (name: string) => `${name} has a password. Unzip it first, then add the folder.`,
+    passwordWrong: 'That password does not open this PDF. Check capital letters and the keyboard language, and try again.',
+    passwordLong: 'That password is too long. PDFs can keep 127 letters, or fewer in Bangla.',
+    archivePdf: (name: string) => `${name} is an archive PDF (PDF/A), a kind that may not have a password. Print it to a new PDF, then lock that one.`,
+    passwordKept: 'Anyone who opens it now needs the password. Try it once yourself before you delete the first file.',
+    passwordGone: 'It opens without a password now.',
     stampNothing: 'Turn on page numbers or a watermark first.',
     watermarkWords: 'Type the words for the watermark.',
     printActual: 'In the print window, choose Actual size or 100%, so the printer does not shrink it again.',
