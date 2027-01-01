@@ -186,6 +186,7 @@ canvas {
 .nav {
   display: flex;
   gap: 12px;
+  margin-left: auto;
 }
 
 .nav-group {
@@ -200,6 +201,27 @@ canvas {
   padding: 3px 12px 0;
   font-size: 19px;
   font-weight: 600;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding-top: 3px;
+  font-size: 19px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lang-switch .icon {
+  margin-top: -3px;
+}
+
+.lang-switch:hover span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
 }
 
 .nav-tab .icon {
@@ -946,8 +968,17 @@ select.input {
     font-size: 25px;
   }
 
+  .header-row {
+    gap: 18px;
+  }
+
+  .lang-switch {
+    margin-left: auto;
+  }
+
   .menu-button {
     display: inline-flex;
+    order: 1;
   }
 
   .nav {

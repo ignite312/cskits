@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useWords } from '@/components/shell/Language'
 import { getThumb } from '@/lib/thumbs'
 
 /** A page picture that is only drawn once it is near the screen. */
 export function Thumb({ file, page = 1, turn = 0 }: { file: File; page?: number; turn?: number }) {
+  const { ui } = useWords()
   const ref = useRef<HTMLSpanElement>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -42,7 +44,7 @@ export function Thumb({ file, page = 1, turn = 0 }: { file: File; page?: number;
   return (
     <span ref={ref} className={sideways ? 'thumb sideways' : 'thumb'}>
       {url && <img src={url} alt="" draggable={false} style={turn ? { transform: `rotate(${turn}deg)` } : undefined} />}
-      {failed && <small>No preview</small>}
+      {failed && <small>{ui.noPreview}</small>}
     </span>
   )
 }

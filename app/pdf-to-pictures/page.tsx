@@ -1,10 +1,8 @@
 import type { Metadata } from 'next'
 import { ExtractTool } from '@/components/extract/ExtractTool'
+import { WORDS } from '@/lib/words'
 
-export const metadata: Metadata = {
-  title: 'PDF to pictures',
-  description: 'Save the pages of a PDF as JPG or PNG pictures. Nothing is uploaded.',
-}
+export const metadata: Metadata = { description: WORDS.en.tools.pictures.about }
 
 export default function Page() {
   return <ExtractTool door="pictures" />

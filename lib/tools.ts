@@ -1,28 +1,32 @@
 import type { IconName } from '@/components/ui/Icon'
 import { isImageFile, isPdfFile } from './files'
+import type { Words } from './words'
 
 export type ToolId = 'extract' | 'merge' | 'compress' | 'pictures' | 'photo' | 'form' | 'background' | 'shrink'
 
-export type Tool = { id: ToolId; href: string; icon: IconName; name: string; line: string }
+export type Tool = { id: ToolId; href: string; icon: IconName }
 
+/** Names and lines are in lib/words, under each tool's id. */
 export const TOOLS: Record<ToolId, Tool> = {
-  extract: { id: 'extract', href: '/extract', icon: 'extract', name: 'Extract pages', line: 'Keep only the pages you need' },
-  merge: { id: 'merge', href: '/merge', icon: 'merge', name: 'Merge & arrange', line: 'Join PDFs and photos in any order' },
-  compress: { id: 'compress', href: '/compress', icon: 'compress', name: 'Make a PDF smaller', line: 'Fit an email or an upload limit' },
-  pictures: { id: 'pictures', href: '/pdf-to-pictures', icon: 'pictures', name: 'PDF to pictures', line: 'Save pages as JPG or PNG' },
-  photo: { id: 'photo', href: '/photo', icon: 'photo', name: 'Resize & crop', line: 'Exact pixels, mm, percent or shape' },
-  form: { id: 'form', href: '/form-photo', icon: 'form', name: 'Passport & form photo', line: 'Ready sizes for jobs, visas and ID' },
-  background: { id: 'background', href: '/background', icon: 'background', name: 'Change background', line: 'White, a colour, blurred or none' },
-  shrink: { id: 'shrink', href: '/smaller-photos', icon: 'shrink', name: 'Make photos smaller', line: 'Fewer KB, same width and height' },
+  extract: { id: 'extract', href: '/extract', icon: 'extract' },
+  merge: { id: 'merge', href: '/merge', icon: 'merge' },
+  compress: { id: 'compress', href: '/compress', icon: 'compress' },
+  pictures: { id: 'pictures', href: '/pdf-to-pictures', icon: 'pictures' },
+  photo: { id: 'photo', href: '/photo', icon: 'photo' },
+  form: { id: 'form', href: '/form-photo', icon: 'form' },
+  background: { id: 'background', href: '/background', icon: 'background' },
+  shrink: { id: 'shrink', href: '/smaller-photos', icon: 'shrink' },
 }
 
 /** The tool list, as people see it. Several doors open the same screen, each ready for its own job. */
-export const SECTIONS: { id: 'pdf' | 'photo'; name: string; tools: Tool[] }[] = [
-  { id: 'pdf', name: 'PDF', tools: [TOOLS.extract, TOOLS.merge, TOOLS.compress, TOOLS.pictures] },
-  { id: 'photo', name: 'Photo', tools: [TOOLS.photo, TOOLS.form, TOOLS.background, TOOLS.shrink] },
+export const SECTIONS: { id: keyof Words['sections']; tools: Tool[] }[] = [
+  { id: 'pdf', tools: [TOOLS.extract, TOOLS.merge, TOOLS.compress, TOOLS.pictures] },
+  { id: 'photo', tools: [TOOLS.photo, TOOLS.form, TOOLS.background, TOOLS.shrink] },
 ]
 
-export type Suggestion = { tool: ToolId; title: string; why: string }
+type Offer = keyof Words['offers']
+/** Which words to show is kept here as their names in lib/words. */
+export type Suggestion = { tool: ToolId; title: Offer; why: Offer }
 
 /** What someone most likely wants to do with these files, best guess first. */
 export function suggest(files: File[]): Suggestion[] {
@@ -33,26 +37,26 @@ export function suggest(files: File[]): Suggestion[] {
 
   const smaller: Suggestion = {
     tool: pdfs.length ? 'compress' : 'shrink',
-    title: files.length > 1 ? 'Make them smaller' : 'Make it smaller',
-    why: total > 2_000_000 ? 'Large files are often refused by email and online forms.' : 'Useful when a form asks for a small file.',
+    title: files.length > 1 ? 'allSmaller' : 'smaller',
+    why: total > 2_000_000 ? 'largeRefused' : 'smallAsked',
   }
   if (pdfs.length === 1 && !images.length) {
-    const extract: Suggestion = { tool: 'extract', title: 'Extract pages', why: 'Keep only the pages you need.' }
+    const extract: Suggestion = { tool: 'extract', title: 'extract', why: 'extractWhy' }
     const rest: Suggestion[] = [
-      { tool: 'merge', title: 'Add, turn or reorder pages', why: 'Put in more PDFs or photos, or change the order.' },
-      { tool: 'pictures', title: 'Turn pages into pictures', why: 'Save them as JPG or PNG.' },
+      { tool: 'merge', title: 'arrange', why: 'arrangeWhy' },
+      { tool: 'pictures', title: 'pictures', why: 'picturesWhy' },
     ]
     return pdfs[0].size > 5_000_000 ? [smaller, extract, ...rest] : [extract, smaller, ...rest]
   }
   if (images.length === 1 && !pdfs.length) {
     return [
-      { tool: 'photo', title: 'Resize or crop', why: 'Get the exact size you need.' },
-      { tool: 'form', title: 'Make a passport or form photo', why: 'Ready sizes, with the KB limit set for you.' },
-      { tool: 'background', title: 'Change the background', why: 'White, a colour, blurred or none.' },
+      { tool: 'photo', title: 'resize', why: 'resizeWhy' },
+      { tool: 'form', title: 'form', why: 'formWhy' },
+      { tool: 'background', title: 'background', why: 'backgroundWhy' },
       smaller,
-      { tool: 'merge', title: 'Turn it into a PDF', why: 'One photo on one page, ready to add more.' },
+      { tool: 'merge', title: 'toPdf', why: 'toPdfWhy' },
     ]
   }
-  const title = !pdfs.length ? 'Put them in one PDF' : images.length ? 'Join the PDFs and photos' : 'Join them into one PDF'
-  return [{ tool: 'merge', title, why: 'Drag the pages into the order you want.' }, smaller]
+  const title = !pdfs.length ? 'photosToPdf' : images.length ? 'joinAll' : 'joinPdfs'
+  return [{ tool: 'merge', title, why: 'joinWhy' }, smaller]
 }

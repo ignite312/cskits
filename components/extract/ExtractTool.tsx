@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRecentFiles, useSentFiles } from '@/components/shell/Handoff'
+import { useWords } from '@/components/shell/Language'
 import { Choices } from '@/components/ui/Choices'
 import { Done, type Saved } from '@/components/ui/Done'
 import { FileAct } from '@/components/ui/DropCircle'
@@ -13,13 +14,14 @@ import { SaveBar } from '@/components/ui/SaveBar'
 import { Start, ToolHead } from '@/components/ui/ToolPage'
 import { Thumb } from '@/components/ui/Thumb'
 import { downloadBlob } from '@/lib/download'
-import { ACCEPT_PDF, baseName, isPdfFile, plural, safeName } from '@/lib/files'
+import { ACCEPT_PDF, baseName, isPdfFile, safeName } from '@/lib/files'
 import { friendly } from '@/lib/errors'
 import { openPdf } from '@/lib/pdf/engine'
 import { formatRanges, parseRanges } from '@/lib/pdf/ranges'
 import type { PageFormat } from '@/lib/pdf/pictures'
 import { forgetFiles } from '@/lib/thumbs'
 import { TOOLS } from '@/lib/tools'
+import { tell, type Said } from '@/lib/words'
 import { zipFiles } from '@/lib/zip'
 
 type Mode = 'one' | 'each' | 'pictures'
@@ -27,11 +29,12 @@ type Book = { file: File; count: number }
 
 /** Picks pages from one PDF. The "PDF to pictures" door is the same screen, set to save pictures. */
 export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures' }) {
+  const w = useWords()
   const tool = TOOLS[door]
   const [book, setBook] = useState<Book | null>(null)
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [text, setText] = useState('')
-  const [textProblem, setTextProblem] = useState<string | null>(null)
+  const [textProblem, setTextProblem] = useState<Said | null>(null)
   const [mode, setMode] = useState<Mode>(door === 'pictures' ? 'pictures' : 'one')
   const [format, setFormat] = useState<PageFormat>('jpg')
   const [dpi, setDpi] = useState(150)
@@ -39,7 +42,7 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
   const [viewing, setViewing] = useState<number | null>(null)
   const [opening, setOpening] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<Said | null>(null)
   const [saved, setSaved] = useState<Saved | null>(null)
   const { remember } = useRecentFiles()
   const last = useRef(1)
@@ -47,8 +50,8 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
 
   const open = async (files: File[]) => {
     const file = files.find(isPdfFile)
-    if (!file) return setProblem('That is not a PDF. Photos have their own tools, under Photo.')
-    setProblem(files.length > 1 ? 'This works on one PDF at a time, so only the first one was opened. Merge & arrange takes many.' : null)
+    if (!file) return setProblem(['notPdf'])
+    setProblem(files.length > 1 ? ['onePdfOnly'] : null)
     setOpening(true)
     try {
       const doc = await openPdf(file)
@@ -73,7 +76,7 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
 
   const choose = (next: Set<number>) => {
     setPicked(next)
-    setText(formatRanges(next))
+    setText(w.digits(formatRanges(next)))
     setTextProblem(null)
   }
 
@@ -114,7 +117,7 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
           mode === 'each'
             ? await import('@/lib/pdf/build').then(({ splitPages }) => splitPages(book.file, pages, step))
             : await import('@/lib/pdf/pictures').then(({ pagesToPictures }) => pagesToPictures(book.file, pages, format, dpi, step))
-        result = files.length === 1 ? files[0] : { blob: await zipFiles(files), name: `${stem}.zip`, note: `The zip holds ${files.length} ${mode === 'each' ? 'PDFs' : 'pictures'}, one for each page.` }
+        result = files.length === 1 ? files[0] : { blob: await zipFiles(files), name: `${stem}.zip`, note: [mode === 'each' ? 'zipOfPdfs' : 'zipOfPictures', files.length] }
       }
       downloadBlob(result.blob, result.name)
       setSaved(result)
@@ -130,27 +133,15 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
 
   return (
     <div className="wrap tool">
-      <PageDrop onFiles={open}>Drop to open</PageDrop>
-      <ToolHead tool={tool}>{book ? `${book.file.name}, ${plural(book.count, 'page')}` : `${tool.line}.`}</ToolHead>
+      <PageDrop onFiles={open}>{w.ui.dropToOpen}</PageDrop>
+      <ToolHead tool={tool}>{book ? `${book.file.name}, ${w.ui.pages(book.count)}` : w.tools[door].line + w.stop}</ToolHead>
 
       {!book && (
         <Start
-          drop={{ title: 'Choose a PDF', hint: 'Or drop it here', accept: ACCEPT_PDF, multiple: false, busy: opening, onFiles: open }}
+          drop={{ title: w.extract.choose, hint: w.extract.hint, accept: ACCEPT_PDF, multiple: false, busy: opening, onFiles: open }}
           fits={isPdfFile}
-          problem={<Problem>{problem}</Problem>}
-          points={
-            door === 'pictures'
-              ? [
-                  ['Every page or a few', 'picked by pressing them or typing, like 1-3, 5.'],
-                  ['JPG or PNG', 'sharp enough for a screen or for print.'],
-                  ['One page', 'saves as one picture. Several come together in a zip.'],
-                ]
-              : [
-                  ['Press the pages', 'you want, or type them, like 1-3, 5.'],
-                  ['Save one PDF', 'with just those pages, or a separate PDF for each.'],
-                  ['Text and pictures', 'are copied as they are, with no quality lost.'],
-                ]
-          }
+          problem={<Problem>{problem && tell(w, problem)}</Problem>}
+          points={door === 'pictures' ? w.extract.picturePoints : w.extract.points}
         />
       )}
 
@@ -162,12 +153,12 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
               ? []
               : !saved.name.endsWith('.pdf')
                 ? [
-                    { tool: 'photo', label: 'Resize or crop it' },
-                    { tool: 'shrink', label: 'Make it smaller' },
+                    { tool: 'photo', label: w.done.resize },
+                    { tool: 'shrink', label: w.done.smaller },
                   ]
                 : [
-                    { tool: 'compress', label: 'Make it smaller' },
-                    { tool: 'merge', label: 'Add more pages or photos' },
+                    { tool: 'compress', label: w.done.smaller },
+                    { tool: 'merge', label: w.done.addMore },
                   ]
           }
           onBack={() => setSaved(null)}
@@ -184,47 +175,49 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
         <>
           <div className="pick-row">
             <label className="field">
-              <span>Pages</span>
+              <span>{w.extract.pages}</span>
               <input
                 className="input"
                 value={text}
-                placeholder="1-3, 5"
+                placeholder={w.extract.example}
                 autoComplete="off"
                 aria-invalid={Boolean(textProblem)}
                 aria-describedby="pages-help"
                 onChange={(e) => type(e.target.value)}
-                onBlur={() => !textProblem && setText(formatRanges(picked))}
+                onBlur={() => !textProblem && setText(w.digits(formatRanges(picked)))}
               />
             </label>
             <div className="acts packed">
               <Act icon="all" onClick={() => only(() => true)}>
-                All
+                {w.extract.all}
               </Act>
               <Act icon="extract" onClick={() => only((n) => n % 2 === 1)}>
-                Odd
+                {w.extract.odd}
               </Act>
               <Act icon="extract" onClick={() => only((n) => n % 2 === 0)}>
-                Even
+                {w.extract.even}
               </Act>
               <Act icon="swap" disabled={!picked.size} onClick={() => only((n) => !picked.has(n))}>
-                The others
+                {w.extract.others}
               </Act>
               <Act icon="none" disabled={!picked.size} onClick={() => choose(new Set())}>
-                Clear
+                {w.extract.clear}
               </Act>
               <FileAct icon="file" accept={ACCEPT_PDF} multiple={false} onFiles={open}>
-                Open another
+                {w.extract.another}
               </FileAct>
             </div>
           </div>
           <p id="pages-help" className={textProblem ? 'problem' : 'help'} role={textProblem ? 'alert' : undefined}>
-            {textProblem ?? (
+            {textProblem ? (
+              tell(w, textProblem)
+            ) : (
               <>
-                Press a page to pick it. <span className="mouse-only">Hold Shift to pick all the pages in between.</span>
+                {w.extract.help} <span className="mouse-only">{w.extract.helpMouse}</span>
               </>
             )}
           </p>
-          <Problem>{problem}</Problem>
+          <Problem>{problem && tell(w, problem)}</Problem>
 
           <ol className="pages" style={{ marginTop: 28 }}>
             {all.map((n) => (
@@ -233,16 +226,16 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
                   type="button"
                   className="page-face"
                   aria-pressed={picked.has(n)}
-                  aria-label={`Page ${n}`}
+                  aria-label={w.ui.page(n)}
                   onClick={(e) => toggle(n, e.shiftKey)}
                 >
                   <Thumb file={book.file} page={n} />
-                  <span className="page-dot">{n}</span>
+                  <span className="page-dot">{w.digits(n)}</span>
                 </button>
                 <div className="page-foot">
-                  <button type="button" className="act" onClick={() => setViewing(n)} aria-label={`Look at page ${n}`}>
+                  <button type="button" className="act" onClick={() => setViewing(n)} aria-label={w.extract.lookAt(n)}>
                     <Icon name="eye" size={22} />
-                    <span>Look</span>
+                    <span>{w.extract.look}</span>
                   </button>
                 </div>
               </li>
@@ -254,36 +247,36 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
               progress === null && (
                 <>
                   <Choices
-                    legend="Save as"
+                    legend={w.extract.saveAs}
                     inline
                     value={mode}
                     onChange={setMode}
                     options={[
-                      { value: 'one', label: 'One PDF' },
-                      { value: 'each', label: 'One PDF per page' },
-                      { value: 'pictures', label: 'Pictures' },
+                      { value: 'one', label: w.extract.one },
+                      { value: 'each', label: w.extract.each },
+                      { value: 'pictures', label: w.extract.pictures },
                     ]}
                   />
                   {mode === 'pictures' ? (
                     <div className="pair two-up">
                       <label className="field">
-                        <span>Kind of picture</span>
+                        <span>{w.extract.kind}</span>
                         <select className="input" value={format} onChange={(e) => setFormat(e.target.value as PageFormat)}>
                           <option value="jpg">JPG</option>
                           <option value="png">PNG</option>
                         </select>
                       </label>
                       <label className="field">
-                        <span>Sharp enough for</span>
+                        <span>{w.extract.sharp}</span>
                         <select className="input" value={dpi} onChange={(e) => setDpi(Number(e.target.value))}>
-                          <option value={150}>A screen</option>
-                          <option value={300}>Print</option>
+                          <option value={150}>{w.extract.screen}</option>
+                          <option value={300}>{w.extract.print}</option>
                         </select>
                       </label>
                     </div>
                   ) : (
                     <label className="field">
-                      <span>File name</span>
+                      <span>{w.ui.fileName}</span>
                       <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
                     </label>
                   )}
@@ -292,11 +285,11 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
             }
           >
             {progress !== null ? (
-              <Progress label="Making your file" value={progress} />
+              <Progress label={w.extract.making} value={progress} />
             ) : (
               <button type="button" className="main-button" disabled={!picked.size} onClick={save}>
                 {picked.size > 0 && <Icon name="save" />}
-                {picked.size ? `Save ${plural(picked.size, mode === 'pictures' ? 'picture' : 'page')}` : 'Pick some pages'}
+                {!picked.size ? w.extract.pick : mode === 'pictures' ? w.extract.savePictures(picked.size) : w.ui.savePages(picked.size)}
               </button>
             )}
           </SaveBar>
@@ -305,7 +298,7 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
             <PageViewer
               file={book.file}
               page={viewing}
-              title={`Page ${viewing} of ${book.count}`}
+              title={w.ui.pageOf(viewing, book.count)}
               onClose={() => setViewing(null)}
               onStep={(by) => setViewing((n) => Math.min(book.count, Math.max(1, (n ?? 1) + by)))}
             >
@@ -313,7 +306,7 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
                 <input type="checkbox" checked={picked.has(viewing)} onChange={() => toggle(viewing)} />
                 <span className="dot" />
                 <span className="choice-text">
-                  <strong>Include this page</strong>
+                  <strong>{w.extract.include}</strong>
                 </span>
               </label>
             </PageViewer>

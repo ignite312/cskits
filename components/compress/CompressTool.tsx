@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useOpenTool, useRecentFiles, useSentFiles } from '@/components/shell/Handoff'
+import { useWords } from '@/components/shell/Language'
 import { FileAct } from '@/components/ui/DropCircle'
 import { Problem, Progress } from '@/components/ui/Feedback'
 import { Act, Icon } from '@/components/ui/Icon'
@@ -11,36 +12,32 @@ import { Tiles } from '@/components/ui/Tiles'
 import { Start, ToolHead } from '@/components/ui/ToolPage'
 import { downloadBlob } from '@/lib/download'
 import { friendly } from '@/lib/errors'
-import { ACCEPT_BOTH, ACCEPT_IMAGE, ACCEPT_PDF, formatBytes, isPdfFile, isPdfOrImage, percentSmaller, plural } from '@/lib/files'
+import { ACCEPT_BOTH, ACCEPT_IMAGE, ACCEPT_PDF, isPdfFile, isPdfOrImage, percentSmaller } from '@/lib/files'
+import { readNumber } from '@/lib/image/sizing'
 import type { Level, Shrunk } from '@/lib/shrink'
 import { Shrinker } from '@/lib/shrinkClient'
 import { TOOLS } from '@/lib/tools'
+import { tell, type Said } from '@/lib/words'
 import { zipFiles } from '@/lib/zip'
 import { BeforeAfter, BeforeAfterDialog } from './BeforeAfter'
 
 type LevelName = 'exact' | 'clear' | 'small' | 'target'
-type Row = { id: number; file: File; asJpg: boolean; state: 'waiting' | 'working' | 'done' | 'failed'; result?: Shrunk; problem?: string; key: string }
+type Row = { id: number; file: File; asJpg: boolean; state: 'waiting' | 'working' | 'done' | 'failed'; result?: Shrunk; problem?: Said; key: string }
 
-const LIMITS: [string, number][] = [
-  ['100 KB', 100_000],
-  ['200 KB', 200_000],
-  ['500 KB', 500_000],
-  ['1 MB', 1_000_000],
-  ['2 MB', 2_000_000],
-  ['5 MB', 5_000_000],
-]
+const LIMITS = [100_000, 200_000, 500_000, 1_000_000, 2_000_000, 5_000_000]
 
 let serial = 0
 
 /** One screen behind two doors: "Make a PDF smaller" and "Make photos smaller". Either takes both kinds. */
 export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrink' }) {
+  const w = useWords()
   const tool = TOOLS[door]
   const [rows, setRows] = useState<Row[]>([])
   const [level, setLevel] = useState<LevelName>('clear')
-  const [amount, setAmount] = useState('200')
+  const [amount, setAmount] = useState(w.digits(200))
   const [unit, setUnit] = useState<'KB' | 'MB'>('KB')
   const [progress, setProgress] = useState(0)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<Said | null>(null)
   const [looking, setLooking] = useState<number | null>(null)
   const [page, setPage] = useState(1)
   const [big, setBig] = useState(false)
@@ -48,13 +45,13 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
   const open = useOpenTool()
   const { remember } = useRecentFiles()
 
-  const limit = Math.round(Number(amount.replace(',', '.')) * (unit === 'KB' ? 1000 : 1_000_000))
+  const limit = Math.round(readNumber(amount) * (unit === 'KB' ? 1000 : 1_000_000))
   const limitOk = level !== 'target' || limit >= 5000
   const key = level === 'target' ? `target:${limit}` : level
 
   const add = (files: File[]) => {
     const usable = files.filter(isPdfOrImage)
-    setProblem(usable.length < files.length ? `${plural(files.length - usable.length, 'file')} left out, because only PDFs and photos work here.` : null)
+    setProblem(usable.length < files.length ? ['leftOut', files.length - usable.length] : null)
     if (usable.length) remember(usable)
     setRows((now) => [...now, ...usable.map((file): Row => ({ id: ++serial, file, asJpg: false, state: 'waiting', key: '' }))])
   }
@@ -124,78 +121,74 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
 
   return (
     <div className="wrap tool">
-      <PageDrop onFiles={add}>Drop to add</PageDrop>
-      <ToolHead tool={tool} title={mixed ? 'Make files smaller' : tool.name}>
-        {rows.length ? 'Check the preview, then save. A file never comes back bigger.' : `${tool.line}.`}
+      <PageDrop onFiles={add}>{w.ui.dropToAdd}</PageDrop>
+      <ToolHead tool={tool} title={mixed ? w.compress.mixed : w.tools[door].name}>
+        {rows.length ? w.compress.lead : w.tools[door].line + w.stop}
       </ToolHead>
 
       {!rows.length ? (
         <Start
           drop={{
-            title: door === 'compress' ? 'Choose PDFs' : 'Choose photos',
-            hint: 'Several at once is fine. You can drop them here.',
+            title: door === 'compress' ? w.compress.choosePdfs : w.compress.choosePhotos,
+            hint: w.compress.hint,
             accept: door === 'compress' ? ACCEPT_PDF : ACCEPT_IMAGE,
             onFiles: add,
           }}
           fits={(file) => isPdfOrImage(file) && isPdfFile(file) === (door === 'compress')}
-          problem={<Problem>{problem}</Problem>}
-          points={[
-            ['Looks the same', 'saves pictures again at print quality. Most people can’t tell.'],
-            ['Under a size', 'keeps the best quality that fits the limit you type.'],
-            ['Before and after', 'side by side, so you can check it before you save.'],
-          ]}
+          problem={<Problem>{problem && tell(w, problem)}</Problem>}
+          points={w.compress.points}
         />
       ) : (
         <>
           <div className="two">
             <div className="stack">
               <Tiles
-                legend="How small?"
+                legend={w.compress.how}
                 value={level}
                 onChange={setLevel}
                 tiles={[
-                  { value: 'clear', label: 'Looks the same', note: 'Best for most files' },
-                  { value: 'target', label: 'Under a size', note: 'For forms with a limit' },
-                  { value: 'exact', label: 'No quality loss', note: 'Often a little smaller' },
-                  { value: 'small', label: 'Smallest', note: 'Softer in print' },
+                  { value: 'clear', label: w.compress.clear, note: w.compress.clearNote },
+                  { value: 'target', label: w.compress.target, note: w.compress.targetNote },
+                  { value: 'exact', label: w.compress.exact, note: w.compress.exactNote },
+                  { value: 'small', label: w.compress.small, note: w.compress.smallNote },
                 ]}
               />
               {level === 'target' && (
                 <div className="stack tight">
                   <div className="pair narrow">
                     <label className="field">
-                      <span>Each file no bigger than</span>
+                      <span>{w.compress.limit}</span>
                       <input className="input" inputMode="decimal" value={amount} aria-invalid={!limitOk} onChange={(e) => setAmount(e.target.value)} />
                     </label>
                     <label className="field">
-                      <span>Unit</span>
+                      <span>{w.ui.unit}</span>
                       <select className="input" value={unit} onChange={(e) => setUnit(e.target.value as 'KB' | 'MB')}>
                         <option>KB</option>
                         <option>MB</option>
                       </select>
                     </label>
                   </div>
-                  {!limitOk && <Problem>Type a size of at least 5 KB.</Problem>}
-                  <div className="chips" role="group" aria-label="Common limits">
-                    {LIMITS.map(([label, bytes]) => (
+                  {!limitOk && <Problem>{w.compress.limitLow}</Problem>}
+                  <div className="chips" role="group" aria-label={w.ui.commonLimits}>
+                    {LIMITS.map((bytes) => (
                       <button
-                        key={label}
+                        key={bytes}
                         type="button"
                         className="chip"
                         aria-pressed={limit === bytes}
                         onClick={() => {
                           setUnit(bytes < 1_000_000 ? 'KB' : 'MB')
-                          setAmount(String(bytes < 1_000_000 ? bytes / 1000 : bytes / 1_000_000))
+                          setAmount(w.digits(bytes < 1_000_000 ? bytes / 1000 : bytes / 1_000_000))
                         }}
                       >
-                        {label}
+                        {w.bytes(bytes)}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              <Problem>{problem}</Problem>
+              <Problem>{problem && tell(w, problem)}</Problem>
               <ul className="shrink-list">
                 {rows.map((row) => {
                   const fresh = row.key === `${settledKey}:${row.asJpg}` && key === settledKey
@@ -207,23 +200,23 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
                       <div>
                         <p className="name">{row.file.name}</p>
                         {working ? (
-                          <Progress label="Making it smaller" value={progress} />
+                          <Progress label={w.compress.working} value={progress} />
                         ) : !fresh ? (
-                          <p className="help">{formatBytes(row.file.size)}, waiting</p>
+                          <p className="help">{w.compress.waiting(row.file.size)}</p>
                         ) : row.state === 'failed' ? (
-                          <Problem>{row.problem}</Problem>
+                          <Problem>{row.problem && tell(w, row.problem)}</Problem>
                         ) : (
                           row.result && (
                             <>
                               <p className="help">
                                 {row.result.blob.size < row.file.size || row.result.name !== row.file.name
-                                  ? `${formatBytes(row.file.size)} before, ${formatBytes(row.result.blob.size)} now`
-                                  : `${formatBytes(row.file.size)}. ${level === 'target' && row.result.reached ? 'Already under your limit.' : 'Already as small as this setting can make it.'}`}
+                                  ? w.compress.fromTo(row.file.size, row.result.blob.size)
+                                  : `${w.bytes(row.file.size)}${w.stop} ${level === 'target' && row.result.reached ? w.compress.under : w.compress.least}`}
                               </p>
-                              {row.result.reached === false && <p className="problem">This is the smallest it can go. It is still over your limit.</p>}
+                              {row.result.reached === false && <p className="problem">{w.compress.stillOver}</p>}
                               {row.result.notes.map((note) => (
-                                <p key={note} className="help">
-                                  {note}
+                                <p key={note[0]} className="help">
+                                  {tell(w, note)}
                                 </p>
                               ))}
                             </>
@@ -231,29 +224,29 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
                         )}
                       </div>
                       {fresh && !working && saved > 0 && (
-                        <p className="saved" aria-label={`${saved} percent smaller`}>
-                          −{saved}%
+                        <p className="saved" aria-label={w.compress.percent(saved)}>
+                          −{w.digits(saved)}%
                         </p>
                       )}
                       <div className="acts packed">
                         {rows.length > 1 && row.result && (
-                          <Act icon="eye" aria-pressed={on} aria-label={`Preview ${row.file.name}`} onClick={() => look(row.id)}>
-                            Preview
+                          <Act icon="eye" aria-pressed={on} aria-label={w.compress.previewFile(row.file.name)} onClick={() => look(row.id)}>
+                            {w.ui.preview}
                           </Act>
                         )}
                         {/* One file has its own big Save button below, so a second one here would only confuse. */}
                         {rows.length > 1 && fresh && row.result && (
-                          <Act icon="save" aria-label={`Save ${row.result.name}`} onClick={() => downloadBlob(row.result!.blob, row.result!.name)}>
-                            Save
+                          <Act icon="save" aria-label={w.ui.saveFile(row.result.name)} onClick={() => downloadBlob(row.result!.blob, row.result!.name)}>
+                            {w.ui.save}
                           </Act>
                         )}
                         {fresh && row.result && (row.result.betterAsJpg || row.asJpg) && (
                           <Act icon="swap" onClick={() => setRows((now) => now.map((r) => (r.id === row.id ? { ...r, asJpg: !r.asJpg } : r)))}>
-                            {row.asJpg ? 'Keep it as PNG' : 'Much smaller as JPG'}
+                            {row.asJpg ? w.compress.keepPng : w.compress.asJpg}
                           </Act>
                         )}
-                        <Act icon="trash" aria-label={`Remove ${row.file.name}`} onClick={() => setRows((now) => now.filter((r) => r.id !== row.id))}>
-                          Remove
+                        <Act icon="trash" aria-label={w.ui.removeFile(row.file.name)} onClick={() => setRows((now) => now.filter((r) => r.id !== row.id))}>
+                          {w.ui.remove}
                         </Act>
                       </div>
                     </li>
@@ -261,16 +254,16 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
                 })}
               </ul>
               <FileAct accept={ACCEPT_BOTH} onFiles={add}>
-                Add files
+                {w.ui.addFiles}
               </FileAct>
             </div>
 
-            <section className="preview-side" aria-label="Preview">
+            <section className="preview-side" aria-label={w.ui.preview}>
               {preview && !big ? (
                 <BeforeAfter key={shown.id} {...preview} onBig={() => setBig(true)} />
               ) : (
                 <div className="preview-frame">
-                  <p className="help">{big ? 'Open on the whole screen' : next ? 'The preview shows here in a moment' : 'There is nothing to show yet'}</p>
+                  <p className="help">{big ? w.compress.wholeScreen : next ? w.compress.soon : w.compress.nothing}</p>
                 </div>
               )}
             </section>
@@ -280,10 +273,10 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
             <p className="grow" role="status">
               {ready
                 ? after < before
-                  ? `${formatBytes(before)} before, ${formatBytes(after)} now.`
-                  : 'Nothing could be saved with this setting.'
+                  ? w.compress.fromTo(before, after) + w.stop
+                  : w.compress.nothingSaved
                 : limitOk && next
-                  ? `Working on ${plural(rows.length, 'file')}`
+                  ? w.compress.workingOn(rows.length)
                   : ''}
             </p>
             {ready && done.length === 1 && (
@@ -294,12 +287,12 @@ export function CompressTool({ door = 'compress' }: { door?: 'compress' | 'shrin
                   open(isPdfFile(done[0].file) ? 'extract' : 'merge', [new File([r.blob], r.name, { type: r.blob.type })])
                 }}
               >
-                {isPdfFile(done[0].file) ? 'Pick pages from it' : 'Turn it into a PDF'}
+                {isPdfFile(done[0].file) ? w.compress.pickPages : w.compress.toPdf}
               </Act>
             )}
             <button type="button" className="main-button" disabled={!ready} onClick={saveAll}>
               <Icon name="save" />
-              {done.length > 1 ? `Save ${done.length} files as a zip` : 'Save the file'}
+              {done.length > 1 ? w.compress.saveZip(done.length) : w.compress.saveOne}
             </button>
           </SaveBar>
         </>

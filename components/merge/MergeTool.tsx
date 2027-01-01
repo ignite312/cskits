@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRecentFiles, useSentFiles } from '@/components/shell/Handoff'
+import { useWords } from '@/components/shell/Language'
 import { Choices } from '@/components/ui/Choices'
 import { Done, type Saved } from '@/components/ui/Done'
 import { FileAct } from '@/components/ui/DropCircle'
@@ -14,12 +15,14 @@ import { Start, ToolHead } from '@/components/ui/ToolPage'
 import { Thumb } from '@/components/ui/Thumb'
 import { useLeaveWarning } from '@/hooks/useLeaveWarning'
 import { downloadBlob } from '@/lib/download'
+import { toLatinDigits } from '@/lib/digits'
 import { friendly } from '@/lib/errors'
-import { ACCEPT_BOTH, baseName, isPdfFile, isPdfOrImage, plural, safeName } from '@/lib/files'
+import { ACCEPT_BOTH, baseName, isPdfFile, isPdfOrImage, safeName } from '@/lib/files'
 import type { ImagePageSize } from '@/lib/pdf/build'
 import { openPdf } from '@/lib/pdf/engine'
 import { forgetFiles } from '@/lib/thumbs'
 import { TOOLS } from '@/lib/tools'
+import { tell, type Said } from '@/lib/words'
 import { filesInOrder, letter, moveBefore, moveFile, moveToPlace, shift, type Item } from './order'
 import { useSort } from './useSort'
 
@@ -30,6 +33,7 @@ let serial = 0
 const newId = () => `p${++serial}`
 
 export function MergeTool() {
+  const w = useWords()
   const [{ items, history }, setWork] = useState<{ items: Item[]; history: Item[][] }>({ items: [], history: [] })
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   const [letters, setLetters] = useState<Map<File, string>>(new Map())
@@ -39,7 +43,7 @@ export function MergeTool() {
   const [moving, setMoving] = useState(false)
   const [adding, setAdding] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problems, setProblems] = useState<Said[]>([])
   const [viewing, setViewing] = useState<string | null>(null)
   const [saved, setSaved] = useState<Saved | null>(null)
   const [listOpen, setListOpen] = useState(false)
@@ -62,13 +66,13 @@ export function MergeTool() {
   }, [])
 
   const add = async (files: File[]) => {
-    const problems: string[] = []
+    const found: Said[] = []
     const fresh: Item[] = []
     setAdding(true)
     setSaved(null)
     for (const file of files) {
       if (!isPdfOrImage(file)) {
-        problems.push(`${file.name} is not a PDF or a photo.`)
+        found.push(['notEither', file.name])
         continue
       }
       try {
@@ -80,7 +84,7 @@ export function MergeTool() {
         }
         everyFile.current.add(file)
       } catch (error) {
-        problems.push(friendly(error))
+        found.push(friendly(error))
       }
     }
     setLetters((now) => {
@@ -93,7 +97,7 @@ export function MergeTool() {
       change((now) => [...now, ...fresh])
       setName((now) => now || `${baseName(fresh[0].file.name)}-merged`)
     }
-    setProblem(problems.join(' ') || null)
+    setProblems(found)
     setAdding(false)
   }
   useSentFiles('merge', add)
@@ -160,11 +164,11 @@ export function MergeTool() {
     setLetters(new Map())
     setName('')
     setSaved(null)
-    setProblem(null)
+    setProblems([])
   }
 
   const save = async () => {
-    setProblem(null)
+    setProblems([])
     setProgress(0)
     try {
       const { buildPdf } = await import('@/lib/pdf/build')
@@ -177,51 +181,51 @@ export function MergeTool() {
       downloadBlob(result.blob, result.name)
       setSaved(result)
     } catch (error) {
-      setProblem(friendly(error))
+      setProblems([friendly(error)])
     } finally {
       setProgress(null)
     }
   }
 
   const files = filesInOrder(items)
+  const problem = problems.map((said) => tell(w, said)).join(' ')
   const hasPictures = items.some((i) => i.page === null)
   const shown = items.find((i) => i.id === viewing)
+  // Whole numbers only, in either kind of digits.
+  const typed = toLatinDigits(place.trim())
+  const placeNumber = /^\d+$/.test(typed) ? Number(typed) : 0
   const dragged = drag && items.find((i) => i.id === drag.ids[0])
-  const describe = (i: Item) => (i.page === null ? i.file.name : `${letters.get(i.file) ?? ''} ${i.page}`)
+  const describe = (i: Item) => (i.page === null ? i.file.name : `${letters.get(i.file) ?? ''} ${w.digits(i.page)}`)
 
   return (
     <div className="wrap tool">
-      <PageDrop onFiles={add}>Drop to add</PageDrop>
-      <ToolHead tool={TOOLS.merge}>{items.length ? `${plural(items.length, 'page')} from ${plural(files.length, 'file')}` : `${TOOLS.merge.line}.`}</ToolHead>
+      <PageDrop onFiles={add}>{w.ui.dropToAdd}</PageDrop>
+      <ToolHead tool={TOOLS.merge}>{items.length ? w.merge.from(items.length, files.length) : w.tools.merge.line + w.stop}</ToolHead>
 
       {!items.length && (
         <>
           <Start
-            drop={{ title: 'Choose files', hint: 'PDFs and photos together. Or drop them here.', accept: ACCEPT_BOTH, busy: adding, onFiles: add }}
+            drop={{ title: w.merge.choose, hint: w.merge.hint, accept: ACCEPT_BOTH, busy: adding, onFiles: add }}
             fits={isPdfOrImage}
             problem={<Problem>{problem}</Problem>}
-            points={[
-              ['Drag pages', 'into the order you want. On a phone, hold a page first.'],
-              ['Turn, repeat or remove', 'any page, and undo if you change your mind.'],
-              ['Photos become pages', 'without losing quality, on A4 or at their own shape.'],
-            ]}
+            points={w.merge.points}
           />
           {history.length > 0 && (
             <Act icon="undo" onClick={undo}>
-              Undo
+              {w.ui.undo}
             </Act>
           )}
         </>
       )}
 
-      {items.length > 0 && saved && <Done saved={saved} next={[{ tool: 'compress', label: 'Make it smaller' }]} onBack={() => setSaved(null)} onRestart={restart} />}
+      {items.length > 0 && saved && <Done saved={saved} next={[{ tool: 'compress', label: w.done.smaller }]} onBack={() => setSaved(null)} onRestart={restart} />}
 
       {items.length > 0 && !saved && (
         <>
           <Problem>{problem}</Problem>
           {files.length > MANY && (
             <button type="button" className="link" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>
-              {listOpen ? 'Hide the list of files' : `Show the list of ${files.length} files`}
+              {listOpen ? w.merge.hideList : w.merge.showList(files.length)}
             </button>
           )}
           <ul className="files" hidden={files.length > MANY && !listOpen}>
@@ -233,26 +237,26 @@ export function MergeTool() {
                     {letters.get(file)}
                   </span>
                   <span className="name" title={file.name}>
-                    {file.name} <small>{own[0].page === null ? (own.length > 1 ? plural(own.length, 'page') : 'photo') : plural(own.length, 'page')}</small>
+                    {file.name} <small>{own[0].page === null && own.length === 1 ? w.merge.photo : w.ui.pages(own.length)}</small>
                   </span>
                   <span className="acts packed">
                     {files.length > 1 && (
                       <>
-                        <Act icon="earlier" className="upright" disabled={index === 0} aria-label={`Move ${file.name} up`} onClick={() => change((now) => moveFile(now, file, -1))}>
-                          Up
+                        <Act icon="earlier" className="upright" disabled={index === 0} aria-label={w.merge.moveUp(file.name)} onClick={() => change((now) => moveFile(now, file, -1))}>
+                          {w.merge.up}
                         </Act>
-                        <Act icon="later" className="upright" disabled={index === files.length - 1} aria-label={`Move ${file.name} down`} onClick={() => change((now) => moveFile(now, file, 1))}>
-                          Down
+                        <Act icon="later" className="upright" disabled={index === files.length - 1} aria-label={w.merge.moveDown(file.name)} onClick={() => change((now) => moveFile(now, file, 1))}>
+                          {w.merge.down}
                         </Act>
                       </>
                     )}
                     {own.length > 1 && (
-                      <Act icon="all" aria-label={`Choose every page of ${file.name}`} onClick={() => setChosen(new Set(own.map((i) => i.id)))}>
-                        Choose
+                      <Act icon="all" aria-label={w.merge.chooseEvery(file.name)} onClick={() => setChosen(new Set(own.map((i) => i.id)))}>
+                        {w.merge.chooseFile}
                       </Act>
                     )}
-                    <Act icon="trash" aria-label={`Remove ${file.name}`} onClick={() => remove(new Set(own.map((i) => i.id)))}>
-                      Remove
+                    <Act icon="trash" aria-label={w.ui.removeFile(file.name)} onClick={() => remove(new Set(own.map((i) => i.id)))}>
+                      {w.ui.remove}
                     </Act>
                   </span>
                 </li>
@@ -260,14 +264,14 @@ export function MergeTool() {
             })}
           </ul>
 
-          <div className="actions sticky-top" role="group" aria-label="Chosen pages">
+          <div className="actions sticky-top" role="group" aria-label={w.merge.chosenPages}>
             <p className={chosen.size ? undefined : 'help'} role="status">
               {chosen.size ? (
-                <strong>{plural(chosen.size, 'page')} chosen</strong>
+                <strong>{w.merge.chosen(chosen.size)}</strong>
               ) : (
                 <>
-                  <span className="mouse-only">Drag a page to move it. Press pages to choose them.</span>
-                  <span className="touch-only">Hold a page to drag it. Press pages to choose them.</span>
+                  <span className="mouse-only">{w.merge.helpMouse}</span>
+                  <span className="touch-only">{w.merge.helpTouch}</span>
                 </>
               )}
             </p>
@@ -275,45 +279,45 @@ export function MergeTool() {
               {chosen.size ? (
                 <>
                   <Act icon="earlier" onClick={() => change((now) => shift(now, chosen, -1))}>
-                    Earlier
+                    {w.merge.earlier}
                   </Act>
                   <Act icon="later" onClick={() => change((now) => shift(now, chosen, 1))}>
-                    Later
+                    {w.merge.later}
                   </Act>
                   <Act icon="moveTo" aria-expanded={moving} onClick={() => setMoving(!moving)}>
-                    Move to
+                    {w.merge.moveTo}
                   </Act>
                   <Act icon="left" onClick={() => turn(-90)}>
-                    Turn left
+                    {w.ui.turnLeft}
                   </Act>
                   <Act icon="right" onClick={() => turn(90)}>
-                    Turn right
+                    {w.ui.turnRight}
                   </Act>
                   <Act icon="copy" onClick={copy}>
-                    Repeat
+                    {w.merge.repeat}
                   </Act>
                   <Act icon="trash" red onClick={() => remove(chosen)}>
-                    Remove
+                    {w.ui.remove}
                   </Act>
                   <Act icon="close" onClick={() => setChosen(new Set())}>
-                    Done
+                    {w.merge.done}
                   </Act>
                 </>
               ) : (
                 <>
                   <Act icon="all" onClick={() => setChosen(new Set(items.map((i) => i.id)))}>
-                    Choose all
+                    {w.merge.chooseAll}
                   </Act>
                   <FileAct accept={ACCEPT_BOTH} onFiles={add}>
-                    {adding ? 'Adding files' : 'Add files'}
+                    {adding ? w.merge.adding : w.ui.addFiles}
                   </FileAct>
                 </>
               )}
               <Act icon="undo" disabled={!history.length} onClick={undo}>
-                Undo
+                {w.ui.undo}
               </Act>
               <Act icon="eye" onClick={() => setViewing((items.find((i) => chosen.has(i.id)) ?? items[0]).id)}>
-                Preview
+                {w.ui.preview}
               </Act>
             </div>
             {moving && chosen.size > 0 && (
@@ -321,7 +325,7 @@ export function MergeTool() {
                 className="move-to"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  const n = Number(place)
+                  const n = placeNumber
                   if (n < 1) return
                   change((now) => moveToPlace(now, chosen, n))
                   setPlace('')
@@ -329,11 +333,11 @@ export function MergeTool() {
                 }}
               >
                 <label className="field">
-                  <span>Place in the new PDF, 1 to {items.length}</span>
-                  <input className="input" type="number" min={1} max={items.length} inputMode="numeric" autoFocus value={place} onChange={(e) => setPlace(e.target.value)} />
+                  <span>{w.merge.place(items.length)}</span>
+                  <input className="input" inputMode="numeric" autoComplete="off" autoFocus value={place} onChange={(e) => setPlace(e.target.value)} />
                 </label>
-                <button type="submit" className="main-button" disabled={!(Number(place) >= 1)}>
-                  Move
+                <button type="submit" className="main-button" disabled={!(placeNumber >= 1)}>
+                  {w.merge.move}
                 </button>
               </form>
             )}
@@ -349,11 +353,11 @@ export function MergeTool() {
                     type="button"
                     className="page-face"
                     aria-pressed={chosen.has(item.id)}
-                    aria-label={`Place ${index + 1}: ${item.page === null ? item.file.name : `page ${item.page} of ${item.file.name}`}${item.turn ? `, turned ${item.turn} degrees` : ''}`}
+                    aria-label={w.merge.item(index + 1, item.page, item.file.name, item.turn)}
                     {...bind(item.id)}
                   >
                     <Thumb file={item.file} page={item.page ?? 1} turn={item.turn} />
-                    <span className="page-dot">{index + 1}</span>
+                    <span className="page-dot">{w.digits(index + 1)}</span>
                   </button>
                   <p className="page-note" title={item.file.name}>
                     {describe(item)}
@@ -366,7 +370,7 @@ export function MergeTool() {
           {dragged && drag && (
             <div className="ghost page-face" style={{ width: 130, height: 170, transform: `translate(${drag.x - 65}px, ${drag.y - 85}px)` }}>
               <Thumb file={dragged.file} page={dragged.page ?? 1} turn={dragged.turn} />
-              {drag.ids.length > 1 && <b>{drag.ids.length}</b>}
+              {drag.ids.length > 1 && <b>{w.digits(drag.ids.length)}</b>}
             </div>
           )}
 
@@ -376,19 +380,19 @@ export function MergeTool() {
                 <>
                   {hasPictures && (
                     <Choices
-                      legend="Photo pages"
+                      legend={w.merge.photoPages}
                       inline
                       value={imageSize}
                       onChange={setImageSize}
                       options={[
-                        { value: 'a4-margin', label: 'A4 with a margin' },
-                        { value: 'a4-full', label: 'Full A4' },
-                        { value: 'picture', label: 'Shape of the photo' },
+                        { value: 'a4-margin', label: w.merge.margin },
+                        { value: 'a4-full', label: w.merge.full },
+                        { value: 'picture', label: w.merge.shape },
                       ]}
                     />
                   )}
                   <label className="field">
-                    <span>File name</span>
+                    <span>{w.ui.fileName}</span>
                     <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
                   </label>
                 </>
@@ -396,11 +400,11 @@ export function MergeTool() {
             }
           >
             {progress !== null ? (
-              <Progress label="Making your PDF" value={progress} />
+              <Progress label={w.merge.making} value={progress} />
             ) : (
               <button type="button" className="main-button" disabled={adding} onClick={save}>
                 <Icon name="save" />
-                Save {plural(items.length, 'page')}
+                {w.ui.savePages(items.length)}
               </button>
             )}
           </SaveBar>
@@ -411,7 +415,7 @@ export function MergeTool() {
               page={shown.page ?? 1}
               turn={shown.turn}
               sheet={shown.page === null ? imageSize : undefined}
-              title={`Page ${items.indexOf(shown) + 1} of ${items.length}`}
+              title={w.ui.pageOf(items.indexOf(shown) + 1, items.length)}
               onClose={() => setViewing(null)}
               onStep={(by) => setViewing(items[Math.min(items.length - 1, Math.max(0, items.indexOf(shown) + by))].id)}
             />

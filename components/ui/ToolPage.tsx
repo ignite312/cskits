@@ -1,17 +1,18 @@
 'use client'
 
 import { useRecentFiles } from '@/components/shell/Handoff'
-import { plural } from '@/lib/files'
+import { useWords } from '@/components/shell/Language'
 import type { Tool } from '@/lib/tools'
 import { DropCircle } from './DropCircle'
 import { Act, Round } from './Icon'
 
-export function ToolHead({ tool, title = tool.name, children }: { tool: Tool; title?: string; children?: React.ReactNode }) {
+export function ToolHead({ tool, title, children }: { tool: Tool; title?: string; children?: React.ReactNode }) {
+  const w = useWords()
   return (
     <div className="tool-head">
       <Round name={tool.icon} />
       <div>
-        <h1>{title}</h1>
+        <h1>{title ?? w.tools[tool.id].name}</h1>
         {children && <p>{children}</p>}
       </div>
     </div>
@@ -22,12 +23,13 @@ type StartProps = {
   drop: React.ComponentProps<typeof DropCircle>
   /** Which of the files opened earlier fit this tool. */
   fits: (file: File) => boolean
-  points: [string, string][]
+  points: string[][]
   problem?: React.ReactNode
 }
 
 /** What a tool shows before any file is chosen. */
 export function Start({ drop, fits, points, problem }: StartProps) {
+  const { ui } = useWords()
   const { recent } = useRecentFiles()
   const again = recent.filter(fits)
   return (
@@ -37,7 +39,7 @@ export function Start({ drop, fits, points, problem }: StartProps) {
         {problem}
         {again.length > 0 && !drop.busy && (
           <Act icon="undo" className="again" onClick={() => drop.onFiles(drop.multiple === false ? again.slice(0, 1) : again)}>
-            {`Use ${again.length === 1 || drop.multiple === false ? again[0].name : `the same ${plural(again.length, 'file')}`} again`}
+            {again.length === 1 || drop.multiple === false ? ui.useAgain(again[0].name) : ui.useSameAgain(again.length)}
           </Act>
         )}
         <ul>

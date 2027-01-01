@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useWords } from '@/components/shell/Language'
 import { context2d, drawScaled, type AnyCanvas } from '@/lib/canvas'
 import { dragBox, type Box, type Grip } from '@/lib/image/crop'
 import { renderPhoto, type Background, type Stroke } from '@/lib/image/studio'
@@ -33,6 +34,7 @@ type Props = {
 
 /** The photo with its crop box, or with the brush for fixing a cut-out. */
 export function Stage({ source, mask, background, crop, ratio, brush, onCrop, onStroke }: Props) {
+  const { photo } = useWords()
   const stage = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const ink = useRef<HTMLCanvasElement>(null)
@@ -151,10 +153,10 @@ export function Stage({ source, mask, background, crop, ratio, brush, onCrop, on
       className={!brush && mask && background.kind === 'clear' ? 'stage checks' : 'stage'}
       style={{ width: `min(100%, calc(var(--stage-tall) * ${source.width / source.height}))`, aspectRatio: `${source.width} / ${source.height}` }}
     >
-      <canvas ref={canvas} role="img" aria-label="Your photo" />
+      <canvas ref={canvas} role="img" aria-label={photo.yours} />
       {brush ? (
         <>
-          <canvas ref={ink} className="ink" aria-label="Paint here to fix the cut-out" {...paint} />
+          <canvas ref={ink} className="ink" aria-label={photo.paint} {...paint} />
           {pointer && (
             <span
               className="brush-dot"
@@ -177,7 +179,7 @@ export function Stage({ source, mask, background, crop, ratio, brush, onCrop, on
             className="crop"
             role="application"
             tabIndex={0}
-            aria-label="Crop area. Arrow keys move it. Hold Shift with the arrow keys to change its size."
+            aria-label={photo.crop}
             style={{ left: `${left}%`, top: `${top}%`, width: `${w}%`, height: `${h}%` }}
             onPointerDown={grab('move')}
             onPointerMove={pull}

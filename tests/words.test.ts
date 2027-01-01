@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { friendly, Told } from '@/lib/errors'
 import { SECTIONS, suggest, TOOLS } from '@/lib/tools'
+import { tell, WORDS } from '@/lib/words'
 
 describe('friendly', () => {
+  const english = (error: unknown) => tell(WORDS.en, friendly(error))
+
   it('keeps words written for people and hides the rest', () => {
-    expect(friendly(new Told('This PDF is locked.'))).toBe('This PDF is locked.')
-    expect(friendly(new TypeError('Failed to fetch dynamically imported module: /x.js'))).toContain('Reload the page')
-    expect(friendly(new Error('ChunkLoadError: Loading chunk 12 failed'))).toContain('Reload the page')
-    expect(friendly(new TypeError("Cannot read properties of undefined (reading 'x')"))).not.toContain('undefined')
-    expect(friendly(undefined)).toContain('Something went wrong')
+    expect(friendly(new Told('lockedPdf', 'a.pdf'))).toEqual(['lockedPdf', 'a.pdf'])
+    expect(new Told('lockedPdf', 'a.pdf').message).toBe(english(new Told('lockedPdf', 'a.pdf')))
+    expect(english(new TypeError('Failed to fetch dynamically imported module: /x.js'))).toContain('Reload the page')
+    expect(english(new Error('ChunkLoadError: Loading chunk 12 failed'))).toContain('Reload the page')
+    expect(english(new TypeError("Cannot read properties of undefined (reading 'x')"))).not.toContain('undefined')
+    expect(english(undefined)).toContain('Something went wrong')
   })
 })
 

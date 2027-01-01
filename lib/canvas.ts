@@ -22,7 +22,7 @@ export function makeCanvas(width: number, height: number): AnyCanvas {
 
 export function context2d(canvas: AnyCanvas, readBack = false): AnyContext {
   const ctx = canvas.getContext('2d', { willReadFrequently: readBack }) as AnyContext | null
-  if (!ctx) throw new Told('This browser could not open a drawing surface.')
+  if (!ctx) throw new Told('noSurface')
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
   return ctx
@@ -39,9 +39,9 @@ export async function canvasToBlob(canvas: AnyCanvas, type: string, quality?: nu
     'convertToBlob' in canvas
       ? await canvas.convertToBlob({ type, quality })
       : await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
-  if (!blob) throw new Told('This browser could not save the picture.')
+  if (!blob) throw new Told('pictureNotSaved')
   // A browser that cannot write the asked type quietly returns PNG instead.
-  if (blob.type !== type) throw new Told(`This browser cannot save ${type.replace('image/', '').toUpperCase()} files.`)
+  if (blob.type !== type) throw new Told('typeNotSaved', type.replace('image/', '').toUpperCase())
   return blob
 }
 

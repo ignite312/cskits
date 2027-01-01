@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useWords } from '@/components/shell/Language'
 import { Problem } from '@/components/ui/Feedback'
 import { Act } from '@/components/ui/Icon'
 import { Tabs, TabPanel } from '@/components/ui/Tabs'
@@ -23,6 +24,7 @@ type Props = {
 const SHARES = [100, 75, 50, 25]
 
 export function SizePanel({ size, result, crop, start, onChoose, onChange }: Props) {
+  const w = useWords()
   const [way, setWay] = useState<Way>(start)
   const exact = isExact(size)
   const preset = PRESETS.find((p) => p.id === size.choice)
@@ -32,9 +34,9 @@ export function SizePanel({ size, result, crop, start, onChoose, onChange }: Pro
     if (exact) onChange({ ...size, choice: 'own', [side]: text })
     else onChange({ ...size, [side]: text, side })
   }
-  const shown = (side: 'width' | 'height') => (exact || size.side === side ? size[side] : result ? String(result[side]) : '')
+  const shown = (side: 'width' | 'height') => (exact || size.side === side ? size[side] : result ? w.digits(result[side]) : '')
   const changeUnit = (unit: Unit) => {
-    const convert = (text: string) => (readNumber(text) ? String(fromPixels(toPixels(readNumber(text), size.unit, dpi), unit, dpi)) : text)
+    const convert = (text: string) => (readNumber(text) ? w.digits(fromPixels(toPixels(readNumber(text), size.unit, dpi), unit, dpi)) : text)
     onChange({ ...size, choice: 'own', unit, width: convert(shown('width')), height: convert(shown('height')) })
   }
   const swap = () => {
@@ -44,24 +46,24 @@ export function SizePanel({ size, result, crop, start, onChoose, onChange }: Pro
   }
   const canSwap = exact || SHAPES.some((s) => s.ratio !== 1 && s.ratio !== null && s.id === size.choice.split(':').reverse().join(':'))
   const soft = result && (result.width > crop.w * 1.15 || result.height > crop.h * 1.15)
-  const scaleTo = (share: number) => onChange({ ...size, choice: exact ? 'free' : size.choice, unit: 'px', side: 'width', width: String(Math.max(1, Math.round((crop.w * share) / 100))) })
+  const scaleTo = (share: number) => onChange({ ...size, choice: exact ? 'free' : size.choice, unit: 'px', side: 'width', width: w.digits(Math.max(1, Math.round((crop.w * share) / 100))) })
 
   return (
     <div className="stack">
       <Tabs
         id="way"
-        label="Ways to set the size"
+        label={w.size.ways}
         plain
         value={way}
         onChange={setWay}
         tabs={[
-          { value: 'resize', label: 'My own size' },
-          { value: 'ready', label: 'Ready sizes' },
-          { value: 'shape', label: 'Shapes' },
+          { value: 'resize', label: w.size.own },
+          { value: 'ready', label: w.size.ready },
+          { value: 'shape', label: w.size.shapes },
         ]}
       />
       <TabPanel id="way" value="resize" open={way === 'resize'}>
-        <div className="chips" role="group" aria-label="Quick resize">
+        <div className="chips" role="group" aria-label={w.size.quick}>
           {SHARES.map((share) => (
             <button
               key={share}
@@ -70,41 +72,41 @@ export function SizePanel({ size, result, crop, start, onChoose, onChange }: Pro
               aria-pressed={!exact && result?.width === Math.max(1, Math.round((crop.w * share) / 100))}
               onClick={() => scaleTo(share)}
             >
-              {share}%
+              {w.digits(share)}%
             </button>
           ))}
         </div>
       </TabPanel>
       <TabPanel id="way" value="ready" open={way === 'ready'}>
-        <Tiles legend="What is it for?" value={preset?.id ?? null} onChange={onChoose} tiles={PRESETS.map((p) => ({ value: p.id, label: p.name, note: p.note, shape: p.width / p.height }))} />
-        {preset && <p className="help after">Offices change their rules, so check your own form too.</p>}
+        <Tiles legend={w.size.what} value={preset?.id ?? null} onChange={onChoose} tiles={PRESETS.map((p) => ({ value: p.id, label: w.presets[p.id].name, note: w.presets[p.id].note, shape: p.width / p.height }))} />
+        {preset && <p className="help after">{w.size.check}</p>}
       </TabPanel>
       <TabPanel id="way" value="shape" open={way === 'shape'}>
-        <Tiles legend="Crop to a shape" many value={exact ? null : size.choice} onChange={onChoose} tiles={SHAPES.map((s) => ({ value: s.id, label: s.name, note: s.ratio ? s.id : undefined, shape: s.ratio }))} />
+        <Tiles legend={w.size.cropTo} many value={exact ? null : size.choice} onChange={onChoose} tiles={SHAPES.map((s) => ({ value: s.id, label: w.shapes[s.id], note: s.ratio ? w.digits(s.id) : undefined, shape: s.ratio }))} />
       </TabPanel>
 
       <div className="pair">
         <label className="field">
-          <span>Width</span>
+          <span>{w.size.width}</span>
           <input className="input" inputMode="decimal" value={shown('width')} aria-invalid={!result} onChange={(e) => type('width', e.target.value)} />
         </label>
         <label className="field">
-          <span>Height</span>
+          <span>{w.size.height}</span>
           <input className="input" inputMode="decimal" value={shown('height')} aria-invalid={!result} onChange={(e) => type('height', e.target.value)} />
         </label>
         <label className="field">
-          <span>Unit</span>
+          <span>{w.ui.unit}</span>
           <select className="input" value={size.unit} onChange={(e) => changeUnit(e.target.value as Unit)}>
-            <option value="px">px</option>
-            <option value="mm">mm</option>
-            <option value="cm">cm</option>
-            <option value="in">inch</option>
+            <option value="px">{w.size.units.px}</option>
+            <option value="mm">{w.size.units.mm}</option>
+            <option value="cm">{w.size.units.cm}</option>
+            <option value="in">{w.size.units.in}</option>
           </select>
         </label>
       </div>
       {exact && size.unit !== 'px' && (
         <label className="field">
-          <span>Dots per inch</span>
+          <span>{w.size.dpi}</span>
           <input className="input" inputMode="numeric" value={size.dpi} onChange={(e) => onChange({ ...size, choice: 'own', dpi: e.target.value })} />
         </label>
       )}
@@ -114,24 +116,24 @@ export function SizePanel({ size, result, crop, start, onChoose, onChange }: Pro
           aria-pressed={!exact}
           onClick={() => (exact ? onChange({ ...size, choice: 'free', unit: 'px', side: null }) : onChoose('own'))}
         >
-          {exact ? 'Sides set one by one' : 'Sides move together'}
+          {exact ? w.size.apart : w.size.together}
         </Act>
         {canSwap && (
           <Act icon="swap" onClick={swap}>
-            Swap sides
+            {w.size.swap}
           </Act>
         )}
       </div>
-      {!result && <Problem>{exact ? 'Type a width and a height that make at most 16 million pixels.' : 'That size is too small or too big to make.'}</Problem>}
+      {!result && <Problem>{exact ? w.size.tooMany : w.size.cannotMake}</Problem>}
       {result && exact && (
         <p className="help">
-          {size.unit !== 'px' ? `That is ${result.width} × ${result.height} pixels. ` : ''}
-          The photo is cropped to this shape, never stretched.
+          {size.unit !== 'px' ? `${w.size.thatIs(result.width, result.height)} ` : ''}
+          {w.size.cropped}
         </p>
       )}
       {soft && (
         <p className="notice">
-          The crop holds only {Math.round(crop.w)} × {Math.round(crop.h)} pixels, so the result will look soft. A wider crop or a bigger photo helps.
+          {w.size.soft(Math.round(crop.w), Math.round(crop.h))}
         </p>
       )}
     </div>

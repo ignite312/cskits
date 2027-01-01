@@ -44,7 +44,7 @@ let weights: Promise<Float32Array> | null = null
 
 export function loadPersonWeights(): Promise<Float32Array> {
   weights ??= fetch('/models/person.bin').then(async (response) => {
-    if (!response.ok) throw new Told('The cut-out helper could not be loaded. Check your connection and try again.')
+    if (!response.ok) throw new Told('helperNotLoaded')
     return readWeights(await response.arrayBuffer())
   })
   weights.catch(() => (weights = null))
