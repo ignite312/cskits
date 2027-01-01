@@ -390,23 +390,25 @@ canvas {
   padding-top: 3px;
 }
 
-.act:hover:not(:disabled) {
+.act:hover:not(:disabled, [aria-disabled='true']) {
   color: var(--green);
 }
 
-.act:hover:not(:disabled) span,
+.act:hover:not(:disabled, [aria-disabled='true']) span,
 .act[aria-pressed='true'] span {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
 
-.act:disabled {
+.act:disabled,
+.act[aria-disabled='true'] {
   color: #6f8684;
+  cursor: not-allowed;
 }
 
 .act.red,
-.act.red:hover:not(:disabled) {
+.act.red:hover:not(:disabled, [aria-disabled='true']) {
   color: var(--red);
 }
 

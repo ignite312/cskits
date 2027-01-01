@@ -369,7 +369,7 @@ export function readTex(source: string): Note {
   return { parts: out.parts, unknown: [...unknown] }
 }
 
-const INLINE = /(`+)([^]*?[^`])\1(?!`)|\$(?!\s)((?:\\.|[^$\\])+?)(?<!\s)\$(?!\d)|\\\(([^]*?)\\\)|!?\[([^\]]*)\]\([^)\s]*(?:\s"[^"]*")?\)|(\*\*|__)(?=\S)([^]*?\S)\6|(?<![\w*])([*_])(?=[^\s*_])([^]*?[^\s*_])\8(?![\w*])|\\([\\`*_{}[\]()#+\-.!$|<>])| {2,}\n/
+const INLINE = /(`+)([^]*?[^`])\1(?!`)|\$\$([^`]+?)\$\$|\$(?!\s)((?:\\.|[^$\\])+?)(?<!\s)\$(?!\d)|\\\(([^]*?)\\\)|!?\[([^\]]*)\]\([^)\s]*(?:\s"[^"]*")?\)|(\*\*|__)(?=\S)([^]*?\S)\7|(?<![\w*])([*_])(?=[^\s*_])([^]*?[^\s*_])\9(?![\w*])|\\([\\`*_{}[\]()#+\-.!$|<>])| {2,}\n/
 
 export function readMarkdown(source: string): Note {
   const out = new Builder()
@@ -379,8 +379,10 @@ export function readMarkdown(source: string): Note {
       const found = INLINE.exec(rest)
       if (!found) break
       out.text(rest.slice(0, found.index).replace(/\n/g, ' '), style)
-      const [whole, , code, math, other, link, , bold, , italic, sign] = found
+      const [whole, , code, shown, math, other, link, , bold, , italic, sign] = found
       if (code !== undefined) out.text(code.trim(), { ...style, mono: true })
+      // A shown formula inside a sentence or a list stays in its line, at full height.
+      else if (shown !== undefined) out.add({ kind: 'math', tex: shown.includes('\\begin') ? shown.trim() : `\\displaystyle ${shown.trim()}` })
       else if (math ?? other) out.add({ kind: 'math', tex: math ?? other })
       else if (link !== undefined) inline(link, style)
       else if (bold !== undefined) inline(bold, { ...style, bold: true })
@@ -400,7 +402,16 @@ export function readMarkdown(source: string): Note {
     out.end()
   }
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
+    let line = lines[i]
+    // A formula that opens after other words can close some lines further down.
+    if (/^\s*[^\s$`|].*\$\$/.test(line) && line.split('$$').length % 2 === 0) {
+      let last = i + 1
+      while (lines[last]?.trim() && !lines[last].includes('$$')) last++
+      if (lines[last]?.includes('$$')) {
+        line = lines.slice(i, last + 1).join(' ')
+        i = last
+      }
+    }
     const fence = /^\s*(`{3,}|~{3,})\s*([\w+#-]*)/.exec(line)
     const until = (stop: (text: string) => boolean) => {
       const from = ++i

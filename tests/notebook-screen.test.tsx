@@ -43,6 +43,14 @@ describe('the contest notebook', () => {
     expect(Buffer.from(await saved[0].blob.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-')
   }, 40_000)
 
+  it('shows where the bigger view ends', async () => {
+    await choose('Choose files', [file('dsu.cpp')])
+    await pages(/1 page, 1 entry/)
+    await userEvent.click(await screen.findByRole('button', { name: 'See page 1 bigger' }, { timeout: 20_000 }))
+    const inside = within(document.querySelector<HTMLElement>('dialog.viewer')!)
+    for (const name of ['Previous', 'Next']) expect(inside.getByRole('button', { name, hidden: true }).getAttribute('aria-disabled')).toBe('true')
+  }, 40_000)
+
   it('renames, moves, leaves out and undoes', async () => {
     await choose('Choose files', [file('a.cpp'), file('b.cpp')])
     await screen.findByText('2 entries added.')
