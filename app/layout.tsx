@@ -1,32 +1,37 @@
-import type { Metadata } from 'next'
-import { DM_Sans, Fraunces } from 'next/font/google'
-import './globals.css'
+import type { Metadata, Viewport } from 'next'
+import { Anek_Bangla } from 'next/font/google'
+import { HandoffProvider } from '@/components/shell/Handoff'
+import { Header } from '@/components/shell/Header'
+import '@/styles/base.css'
+import '@/styles/tools.css'
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  variable: '--font-sans',
-  display: 'swap',
-})
-
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  variable: '--font-display',
-  display: 'swap',
-})
+// Covers Latin and Bangla in one family, so file names in either script look at home.
+const anek = Anek_Bangla({ subsets: ['latin', 'bengali'], variable: '--font-anek', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'KagojKit',
-  description: 'Extract, merge, and build PDFs — simply.',
+  title: { default: 'KagojKit: fix PDFs and photos in your browser', template: '%s | KagojKit' },
+  description: 'Extract and merge PDF pages, make files smaller, and crop photos to an exact size with a new background. Files never leave your device.',
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export const viewport: Viewport = { themeColor: '#0f5a4e' }
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${fraunces.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={anek.variable}>
+      <body>
+        <HandoffProvider>
+          <Header />
+          <main id="main">{children}</main>
+        </HandoffProvider>
+        <footer className="footer">
+          <div className="wrap">
+            <div className="footer-row">
+              <p>Your files stay on this device. Nothing is uploaded.</p>
+              <p>KagojKit, free and open</p>
+            </div>
+          </div>
+        </footer>
+      </body>
     </html>
   )
 }
