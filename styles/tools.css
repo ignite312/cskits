@@ -270,6 +270,11 @@
   flex: 1 1 200px;
 }
 
+/* The words beside it give way first, so the button keeps to one line. */
+.bar .main-button {
+  flex-shrink: 0;
+}
+
 .sticky-top {
   top: 0;
   z-index: 9;
