@@ -1,3 +1,4 @@
+import { Told } from '@/lib/errors'
 import {
   PDFDocument,
   PDFImage,
@@ -39,7 +40,7 @@ type Source = { doc: PDFDocument; links: InnerLink[][]; refs: string[]; copies: 
 
 /** Build one PDF from pages and pictures, in the order given. */
 export async function buildPdf(pages: PageSource[], imageSize: ImagePageSize = 'a4-margin', onProgress?: Progress): Promise<Blob> {
-  if (!pages.length) throw new Error('Choose at least one page first.')
+  if (!pages.length) throw new Told('Choose at least one page first.')
   const out = await PDFDocument.create()
   const sources = new Map<File, Source>()
   const images = new Map<File, { image: PDFImage; orientation: number }>()

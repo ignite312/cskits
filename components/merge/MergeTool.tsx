@@ -1,21 +1,25 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSentFiles } from '@/components/shell/Handoff'
+import { useRecentFiles, useSentFiles } from '@/components/shell/Handoff'
 import { Choices } from '@/components/ui/Choices'
 import { Done, type Saved } from '@/components/ui/Done'
-import { FileLink } from '@/components/ui/DropCircle'
+import { FileAct } from '@/components/ui/DropCircle'
 import { Problem, Progress } from '@/components/ui/Feedback'
+import { Act, Icon } from '@/components/ui/Icon'
 import { PageDrop } from '@/components/ui/PageDrop'
 import { PageViewer } from '@/components/ui/PageViewer'
+import { SaveBar } from '@/components/ui/SaveBar'
 import { Start, ToolHead } from '@/components/ui/ToolPage'
 import { Thumb } from '@/components/ui/Thumb'
 import { useLeaveWarning } from '@/hooks/useLeaveWarning'
 import { downloadBlob } from '@/lib/download'
+import { friendly } from '@/lib/errors'
 import { ACCEPT_BOTH, baseName, isPdfFile, isPdfOrImage, plural, safeName } from '@/lib/files'
 import type { ImagePageSize } from '@/lib/pdf/build'
 import { openPdf } from '@/lib/pdf/engine'
 import { forgetFiles } from '@/lib/thumbs'
+import { TOOLS } from '@/lib/tools'
 import { filesInOrder, letter, moveBefore, moveFile, moveToPlace, shift, type Item } from './order'
 import { useSort } from './useSort'
 
@@ -32,12 +36,14 @@ export function MergeTool() {
   const [imageSize, setImageSize] = useState<ImagePageSize>('a4-margin')
   const [name, setName] = useState('')
   const [place, setPlace] = useState('')
+  const [moving, setMoving] = useState(false)
   const [adding, setAdding] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [viewing, setViewing] = useState<string | null>(null)
   const [saved, setSaved] = useState<Saved | null>(null)
   const [listOpen, setListOpen] = useState(false)
+  const { remember } = useRecentFiles()
   const last = useRef<string | null>(null)
   const everyFile = useRef(new Set<File>())
 
@@ -62,7 +68,7 @@ export function MergeTool() {
     setSaved(null)
     for (const file of files) {
       if (!isPdfOrImage(file)) {
-        problems.push(`${file.name} is not a PDF or a picture.`)
+        problems.push(`${file.name} is not a PDF or a photo.`)
         continue
       }
       try {
@@ -74,7 +80,7 @@ export function MergeTool() {
         }
         everyFile.current.add(file)
       } catch (error) {
-        problems.push((error as Error).message)
+        problems.push(friendly(error))
       }
     }
     setLetters((now) => {
@@ -83,6 +89,7 @@ export function MergeTool() {
       return next
     })
     if (fresh.length) {
+      remember([...everyFile.current])
       change((now) => [...now, ...fresh])
       setName((now) => now || `${baseName(fresh[0].file.name)}-merged`)
     }
@@ -128,6 +135,23 @@ export function MergeTool() {
     setWork({ items: before, history: history.slice(0, -1) })
     setChosen((now) => new Set(before.filter((i) => now.has(i.id)).map((i) => i.id)))
   }
+  // The keys people already know from other programs.
+  const keys = useRef((_: KeyboardEvent) => {})
+  keys.current = (e) => {
+    if (!items.length || saved || viewing || (e.target as HTMLElement).closest?.('input, select, textarea, dialog')) return
+    const held = e.ctrlKey || e.metaKey
+    if (held && e.key.toLowerCase() === 'z' && !e.shiftKey) undo()
+    else if (held && e.key.toLowerCase() === 'a') setChosen(new Set(items.map((i) => i.id)))
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && chosen.size) remove(chosen)
+    else return
+    e.preventDefault()
+  }
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => keys.current(e)
+    window.addEventListener('keydown', press)
+    return () => window.removeEventListener('keydown', press)
+  }, [])
+
   const restart = () => {
     forgetFiles(everyFile.current)
     everyFile.current.clear()
@@ -153,7 +177,7 @@ export function MergeTool() {
       downloadBlob(result.blob, result.name)
       setSaved(result)
     } catch (error) {
-      setProblem((error as Error).message)
+      setProblem(friendly(error))
     } finally {
       setProgress(null)
     }
@@ -168,12 +192,13 @@ export function MergeTool() {
   return (
     <div className="wrap tool">
       <PageDrop onFiles={add}>Drop to add</PageDrop>
-      <ToolHead title="Merge & arrange">{items.length ? `${plural(items.length, 'page')} from ${plural(files.length, 'file')}` : 'Mix PDFs and pictures into one PDF, in any order.'}</ToolHead>
+      <ToolHead tool={TOOLS.merge}>{items.length ? `${plural(items.length, 'page')} from ${plural(files.length, 'file')}` : `${TOOLS.merge.line}.`}</ToolHead>
 
       {!items.length && (
         <>
           <Start
-            drop={{ title: adding ? 'Opening' : 'Choose files', hint: 'PDFs and pictures together. Or drop them here.', accept: ACCEPT_BOTH, onFiles: add }}
+            drop={{ title: 'Choose files', hint: 'PDFs and photos together. Or drop them here.', accept: ACCEPT_BOTH, busy: adding, onFiles: add }}
+            fits={isPdfOrImage}
             problem={<Problem>{problem}</Problem>}
             points={[
               ['Drag pages', 'into the order you want. On a phone, hold a page first.'],
@@ -182,9 +207,9 @@ export function MergeTool() {
             ]}
           />
           {history.length > 0 && (
-            <button type="button" className="link" onClick={undo}>
+            <Act icon="undo" onClick={undo}>
               Undo
-            </button>
+            </Act>
           )}
         </>
       )}
@@ -208,27 +233,27 @@ export function MergeTool() {
                     {letters.get(file)}
                   </span>
                   <span className="name" title={file.name}>
-                    {file.name} <small>{own[0].page === null ? (own.length > 1 ? plural(own.length, 'page') : 'picture') : plural(own.length, 'page')}</small>
+                    {file.name} <small>{own[0].page === null ? (own.length > 1 ? plural(own.length, 'page') : 'photo') : plural(own.length, 'page')}</small>
                   </span>
-                  <span className="links">
+                  <span className="acts packed">
                     {files.length > 1 && (
                       <>
-                        <button type="button" className="link" disabled={index === 0} aria-label={`Move ${file.name} up`} onClick={() => change((now) => moveFile(now, file, -1))}>
+                        <Act icon="earlier" className="upright" disabled={index === 0} aria-label={`Move ${file.name} up`} onClick={() => change((now) => moveFile(now, file, -1))}>
                           Up
-                        </button>
-                        <button type="button" className="link" disabled={index === files.length - 1} aria-label={`Move ${file.name} down`} onClick={() => change((now) => moveFile(now, file, 1))}>
+                        </Act>
+                        <Act icon="later" className="upright" disabled={index === files.length - 1} aria-label={`Move ${file.name} down`} onClick={() => change((now) => moveFile(now, file, 1))}>
                           Down
-                        </button>
+                        </Act>
                       </>
                     )}
                     {own.length > 1 && (
-                      <button type="button" className="link" aria-label={`Choose every page of ${file.name}`} onClick={() => setChosen(new Set(own.map((i) => i.id)))}>
-                        Choose its pages
-                      </button>
+                      <Act icon="all" aria-label={`Choose every page of ${file.name}`} onClick={() => setChosen(new Set(own.map((i) => i.id)))}>
+                        Choose
+                      </Act>
                     )}
-                    <button type="button" className="link" aria-label={`Remove ${file.name}`} onClick={() => remove(new Set(own.map((i) => i.id)))}>
+                    <Act icon="trash" aria-label={`Remove ${file.name}`} onClick={() => remove(new Set(own.map((i) => i.id)))}>
                       Remove
-                    </button>
+                    </Act>
                   </span>
                 </li>
               )
@@ -236,64 +261,82 @@ export function MergeTool() {
           </ul>
 
           <div className="actions sticky-top" role="group" aria-label="Chosen pages">
-            {chosen.size ? (
-              <>
-                <strong>{plural(chosen.size, 'page')}</strong>
-                <button type="button" className="link" onClick={() => change((now) => shift(now, chosen, -1))}>
-                  Earlier
+            <p className={chosen.size ? undefined : 'help'} role="status">
+              {chosen.size ? (
+                <strong>{plural(chosen.size, 'page')} chosen</strong>
+              ) : (
+                <>
+                  <span className="mouse-only">Drag a page to move it. Press pages to choose them.</span>
+                  <span className="touch-only">Hold a page to drag it. Press pages to choose them.</span>
+                </>
+              )}
+            </p>
+            <div className="acts packed">
+              {chosen.size ? (
+                <>
+                  <Act icon="earlier" onClick={() => change((now) => shift(now, chosen, -1))}>
+                    Earlier
+                  </Act>
+                  <Act icon="later" onClick={() => change((now) => shift(now, chosen, 1))}>
+                    Later
+                  </Act>
+                  <Act icon="moveTo" aria-expanded={moving} onClick={() => setMoving(!moving)}>
+                    Move to
+                  </Act>
+                  <Act icon="left" onClick={() => turn(-90)}>
+                    Turn left
+                  </Act>
+                  <Act icon="right" onClick={() => turn(90)}>
+                    Turn right
+                  </Act>
+                  <Act icon="copy" onClick={copy}>
+                    Repeat
+                  </Act>
+                  <Act icon="trash" red onClick={() => remove(chosen)}>
+                    Remove
+                  </Act>
+                  <Act icon="close" onClick={() => setChosen(new Set())}>
+                    Done
+                  </Act>
+                </>
+              ) : (
+                <>
+                  <Act icon="all" onClick={() => setChosen(new Set(items.map((i) => i.id)))}>
+                    Choose all
+                  </Act>
+                  <FileAct accept={ACCEPT_BOTH} onFiles={add}>
+                    {adding ? 'Adding files' : 'Add files'}
+                  </FileAct>
+                </>
+              )}
+              <Act icon="undo" disabled={!history.length} onClick={undo}>
+                Undo
+              </Act>
+              <Act icon="eye" onClick={() => setViewing((items.find((i) => chosen.has(i.id)) ?? items[0]).id)}>
+                Preview
+              </Act>
+            </div>
+            {moving && chosen.size > 0 && (
+              <form
+                className="move-to"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const n = Number(place)
+                  if (n < 1) return
+                  change((now) => moveToPlace(now, chosen, n))
+                  setPlace('')
+                  setMoving(false)
+                }}
+              >
+                <label className="field">
+                  <span>Place in the new PDF, 1 to {items.length}</span>
+                  <input className="input" type="number" min={1} max={items.length} inputMode="numeric" autoFocus value={place} onChange={(e) => setPlace(e.target.value)} />
+                </label>
+                <button type="submit" className="main-button" disabled={!(Number(place) >= 1)}>
+                  Move
                 </button>
-                <button type="button" className="link" onClick={() => change((now) => shift(now, chosen, 1))}>
-                  Later
-                </button>
-                <form
-                  className="move-to"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    const n = Number(place)
-                    if (n >= 1) change((now) => moveToPlace(now, chosen, n))
-                    setPlace('')
-                  }}
-                >
-                  <button type="submit" className="link" disabled={!(Number(place) >= 1)}>
-                    Move to place
-                  </button>
-                  <input className="input" type="number" min={1} max={items.length} inputMode="numeric" aria-label="Place in the new PDF" value={place} onChange={(e) => setPlace(e.target.value)} />
-                </form>
-                <button type="button" className="link" onClick={() => turn(-90)}>
-                  Turn left
-                </button>
-                <button type="button" className="link" onClick={() => turn(90)}>
-                  Turn right
-                </button>
-                <button type="button" className="link" onClick={copy}>
-                  Repeat
-                </button>
-                {chosen.size === 1 && (
-                  <button type="button" className="link" onClick={() => setViewing([...chosen][0])}>
-                    Look
-                  </button>
-                )}
-                <button type="button" className="link red" onClick={() => remove(chosen)}>
-                  Remove
-                </button>
-                <button type="button" className="link" onClick={() => setChosen(new Set())}>
-                  Done choosing
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="help">Drag a page to move it. Press a page to choose it.</span>
-                <button type="button" className="link" onClick={() => setChosen(new Set(items.map((i) => i.id)))}>
-                  Choose all
-                </button>
-              </>
+              </form>
             )}
-            <button type="button" className="link" disabled={!history.length} onClick={undo}>
-              Undo
-            </button>
-            <FileLink accept={ACCEPT_BOTH} onFiles={add}>
-              {adding ? 'Adding files' : 'Add more files'}
-            </FileLink>
           </div>
 
           <ol className="pages">
@@ -327,44 +370,47 @@ export function MergeTool() {
             </div>
           )}
 
-          <div className="bar">
-            {progress !== null ? (
-              <div className="grow">
-                <Progress label="Making your PDF" value={progress} />
-              </div>
-            ) : (
-              <>
-                <div className="grow">
+          <SaveBar
+            options={
+              progress === null && (
+                <>
                   {hasPictures && (
                     <Choices
-                      legend="Picture pages"
+                      legend="Photo pages"
                       inline
                       value={imageSize}
                       onChange={setImageSize}
                       options={[
                         { value: 'a4-margin', label: 'A4 with a margin' },
                         { value: 'a4-full', label: 'Full A4' },
-                        { value: 'picture', label: 'Shape of the picture' },
+                        { value: 'picture', label: 'Shape of the photo' },
                       ]}
                     />
                   )}
-                </div>
-                <label className="field">
-                  <span>File name</span>
-                  <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-                </label>
-                <button type="button" className="main-button" disabled={adding} onClick={save}>
-                  Save {plural(items.length, 'page')}
-                </button>
-              </>
+                  <label className="field">
+                    <span>File name</span>
+                    <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+                  </label>
+                </>
+              )
+            }
+          >
+            {progress !== null ? (
+              <Progress label="Making your PDF" value={progress} />
+            ) : (
+              <button type="button" className="main-button" disabled={adding} onClick={save}>
+                <Icon name="save" />
+                Save {plural(items.length, 'page')}
+              </button>
             )}
-          </div>
+          </SaveBar>
 
           {shown && (
             <PageViewer
               file={shown.file}
               page={shown.page ?? 1}
               turn={shown.turn}
+              sheet={shown.page === null ? imageSize : undefined}
               title={`Page ${items.indexOf(shown) + 1} of ${items.length}`}
               onClose={() => setViewing(null)}
               onStep={(by) => setViewing(items[Math.min(items.length - 1, Math.max(0, items.indexOf(shown) + by))].id)}

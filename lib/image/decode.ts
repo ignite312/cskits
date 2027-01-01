@@ -1,6 +1,7 @@
+import { Told } from '@/lib/errors'
 import { MAX_CANVAS_PIXELS, context2d, makeCanvas, type AnyCanvas } from '@/lib/canvas'
 
-export class UnreadableImageError extends Error {
+export class UnreadableImageError extends Told {
   constructor(name: string) {
     super(
       /\.hei[cf]$/i.test(name)

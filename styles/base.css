@@ -12,6 +12,8 @@
   --wash: #f0f4f0;
   --faint: #8fb0a3;
   --pad: 64px;
+  /* How tall a photo may be on the editing screen. */
+  --stage-tall: 60vh;
 }
 
 * {
@@ -67,6 +69,7 @@ select {
 button {
   background: none;
   border: 0;
+  border-radius: 0;
   padding: 0;
   cursor: pointer;
 }
@@ -119,9 +122,37 @@ canvas {
   top: 12px;
 }
 
+/* ---------- Icons ---------- */
+
+.icon {
+  flex: none;
+  display: block;
+}
+
+.round {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--green);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.round.small {
+  width: 44px;
+  height: 44px;
+}
+
 /* ---------- Header and footer ---------- */
 
 .header {
+  position: relative;
+  z-index: 20;
   background: #fff;
 }
 
@@ -130,7 +161,7 @@ canvas {
 }
 
 .header-row {
-  min-height: 96px;
+  min-height: 88px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -154,39 +185,95 @@ canvas {
 
 .nav {
   display: flex;
-  gap: 36px;
+  gap: 12px;
 }
 
-.nav a {
+.nav-group {
+  position: relative;
+}
+
+.nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  text-decoration: none;
+  gap: 8px;
+  min-height: 48px;
+  padding: 3px 12px 0;
   font-size: 19px;
-}
-
-.nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: 7px;
-  text-decoration-thickness: 2px;
-}
-
-.nav a[aria-current='page'] {
   font-weight: 600;
 }
 
-.nav a[aria-current='page']::before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ink);
+.nav-tab .icon {
+  margin-top: -3px;
+  transition: transform 0.15s;
+}
+
+.nav-tab[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.nav-tab:hover,
+.nav-tab.here {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+
+.nav-title {
+  display: none;
+}
+
+.nav-list {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 440px;
+  padding: 10px 0;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+}
+
+.nav-list.open {
+  display: block;
+}
+
+.nav-list a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  text-decoration: none;
+}
+
+.nav-list a:hover,
+.nav-list a[aria-current='page'] {
+  background: var(--wash);
+}
+
+.nav-list a:hover .round,
+.nav-list a[aria-current='page'] .round {
+  background: var(--green);
+  color: #fff;
+}
+
+.nav-list strong {
+  display: block;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.nav-list small {
+  display: block;
+  color: var(--grey);
+  font-size: 16px;
+  line-height: 1.35;
 }
 
 .menu-button {
   display: none;
-  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
   font-weight: 600;
   font-size: 19px;
 }
@@ -212,6 +299,7 @@ canvas {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   min-height: 56px;
   padding: 4px 30px 0;
   background: var(--green);
@@ -219,6 +307,10 @@ canvas {
   font-size: 20px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.main-button .icon {
+  margin-top: -4px;
 }
 
 .main-button:hover {
@@ -250,15 +342,226 @@ canvas {
   text-decoration-color: var(--line);
 }
 
-.link.red {
+/* A picture and a word. Side by side, or the word below when the row is packed. */
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.act span {
+  padding-top: 3px;
+}
+
+.act:hover:not(:disabled) {
+  color: var(--green);
+}
+
+.act:hover:not(:disabled) span,
+.act[aria-pressed='true'] span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.act:disabled {
+  color: #6f8684;
+}
+
+.act.red,
+.act.red:hover:not(:disabled) {
   color: var(--red);
 }
 
-.links {
+.act.upright .icon {
+  transform: rotate(90deg);
+}
+
+.act.again span {
+  overflow-wrap: anywhere;
+}
+
+.acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 28px;
   align-items: center;
+  gap: 0 26px;
+}
+
+.acts.centre {
+  justify-content: center;
+}
+
+.phone-only,
+.touch-only {
+  display: none;
+}
+
+@media (hover: none) {
+  .mouse-only {
+    display: none;
+  }
+
+  .touch-only {
+    display: inline;
+  }
+}
+
+/* ---------- Tabs and tiles ---------- */
+
+.tabs {
+  display: flex;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.tabs button {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 4px 10px 0;
+  border-bottom: 5px solid transparent;
+  font-size: 19px;
+}
+
+.tabs button:hover {
+  background: var(--wash);
+}
+
+.tabs button[aria-selected='true'] {
+  border-color: var(--green);
+  font-weight: 600;
+}
+
+.tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+.tabs.plain {
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs.plain button {
+  flex: 0 1 auto;
+  min-height: 48px;
+  padding: 4px 14px 0;
+  border-bottom-width: 3px;
+  font-size: 18px;
+}
+
+.tiles {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.tiles legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 600;
+  font-size: 20px;
+}
+
+.tiles > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.tiles.many > div {
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 12px 7px;
+  border: 1px solid var(--faint);
+  cursor: pointer;
+  line-height: 1.25;
+}
+
+.tile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tile svg {
+  flex: none;
+  color: var(--green);
+}
+
+.tile span {
+  min-width: 0;
+}
+
+.tile strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.tile small {
+  display: block;
+  margin-top: 2px;
+  color: var(--grey);
+  font-size: 16px;
+}
+
+.tile:hover {
+  background: var(--wash);
+}
+
+.tile:has(input:checked) {
+  background: var(--mint);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1.5px var(--green);
+}
+
+.tile:has(input:focus-visible) {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chip {
+  min-width: 64px;
+  min-height: 46px;
+  padding: 4px 14px 0;
+  border: 1px solid var(--faint);
+  font-size: 18px;
+}
+
+.chip:hover {
+  background: var(--wash);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1.5px var(--green);
+  font-weight: 600;
 }
 
 /* ---------- Choices ---------- */
@@ -493,6 +796,14 @@ select.input {
   background: var(--ink);
 }
 
+.drop:disabled {
+  background: var(--green);
+}
+
+.drop .icon {
+  margin-top: -12px;
+}
+
 .drop strong {
   font-size: 40px;
   font-weight: 600;
@@ -529,7 +840,7 @@ select.input {
 /* ---------- Dialog ---------- */
 
 .viewer {
-  width: 100vw;
+  width: 100%;
   height: 100vh;
   height: 100dvh;
   max-width: none;
@@ -555,33 +866,70 @@ select.input {
   gap: 0 28px;
 }
 
+/* The page is measured against this box, so a turned page still fits inside it. */
 .viewer-page {
   flex: 1;
   min-height: 0;
+  container-type: size;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
+  overflow: hidden;
 }
 
-.viewer-page img {
-  max-width: 100%;
-  max-height: 100%;
+.viewer-page > img {
+  max-width: 100cqw;
+  max-height: 100cqh;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+
+.viewer-page.sideways > img {
+  max-width: 100cqh;
+  max-height: 100cqw;
+}
+
+/* A photo on an A4 page. */
+.sheet {
+  width: min(100cqw, 100cqh * 210 / 297);
+  aspect-ratio: 210 / 297;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  background: #fff;
+  outline: 1px solid var(--grey);
+  outline-offset: -1px;
+}
+
+.sheet.wide {
+  width: min(100cqw, 100cqh * 297 / 210);
+  aspect-ratio: 297 / 210;
+}
+
+.sideways .sheet {
+  width: min(100cqh, 100cqw * 210 / 297);
+}
+
+.sideways .sheet.wide {
+  width: min(100cqh, 100cqw * 297 / 210);
+}
+
+.sheet img {
+  width: 100%;
+  height: 100%;
   min-height: 0;
   object-fit: contain;
-  outline: 1px solid var(--line);
 }
 
 @media (max-width: 900px) {
   :root {
     --pad: 20px;
+    --stage-tall: 34vh;
+    --stage-tall: 34dvh;
   }
 
   body {
     font-size: 18px;
-  }
-
-  .header {
-    position: relative;
-    z-index: 20;
   }
 
   .header-row {
@@ -594,7 +942,6 @@ select.input {
 
   .menu-button {
     display: inline-flex;
-    align-items: center;
   }
 
   .nav {
@@ -603,21 +950,49 @@ select.input {
     left: 0;
     right: 0;
     top: 100%;
-    padding: 0 20px 28px;
-    flex-direction: column;
-    gap: 0;
-    background: inherit;
+    max-height: calc(100vh - 68px);
+    max-height: calc(100dvh - 68px);
+    overflow-y: auto;
+    padding: 0 var(--pad) 28px;
+    background: #fff;
     border-bottom: 1.5px solid var(--ink);
   }
 
-  .nav.open {
-    display: flex;
+  .on-mint .nav {
+    background: var(--mint);
   }
 
-  .nav a {
-    min-height: 60px;
-    font-size: 26px;
-    border-top: 1px solid var(--ink);
+  .nav.open {
+    display: block;
+  }
+
+  .nav-tab {
+    display: none;
+  }
+
+  .nav-title {
+    display: block;
+    padding: 20px 0 6px;
+    border-bottom: 1.5px solid var(--ink);
+    font-size: 24px;
+    font-weight: 600;
+  }
+
+  .nav-list {
+    display: block;
+    position: static;
+    width: auto;
+    padding: 6px 0 0;
+    border: 0;
+    background: none;
+  }
+
+  .nav-list a {
+    padding: 8px 0;
+  }
+
+  .on-mint .round.small {
+    background: #fff;
   }
 
   .footer {
@@ -639,6 +1014,38 @@ select.input {
 
   .drop strong {
     font-size: 34px;
+  }
+
+  .phone-only {
+    display: inline-flex;
+  }
+
+  /* Words under the pictures, five to a row, so the whole toolbar is in view. */
+  .acts.packed {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .acts.packed .act {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 54px;
+    font-size: 14.5px;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .tabs button {
+    font-size: 18px;
+    padding: 4px 6px 0;
+  }
+
+  .tabs.plain button {
+    flex: 1 1 auto;
+    font-size: 17px;
+    padding: 4px 6px 0;
   }
 }
 

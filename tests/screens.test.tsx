@@ -9,6 +9,7 @@ import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { HandoffProvider } from '@/components/shell/Handoff'
+import { Header } from '@/components/shell/Header'
 import { fileFrom, scene } from './helpers'
 
 const push = vi.hoisted(() => vi.fn())
@@ -67,6 +68,19 @@ describe('home', () => {
   })
 })
 
+describe('header', () => {
+  it('opens one list at a time and closes with Escape', async () => {
+    render(<Header />)
+    const button = screen.getByRole('button', { name: 'PDF tools' })
+    await userEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    await userEvent.click(screen.getByRole('button', { name: 'Photo tools' }))
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Photo tools' }).getAttribute('aria-expanded')).toBe('false')
+  })
+})
+
 describe('extract pages', () => {
   it('picks by pressing and by typing, and saves those pages', async () => {
     render(<ExtractTool />)
@@ -81,6 +95,18 @@ describe('extract pages', () => {
     await screen.findByText('Your file is ready')
     expect(saved[0].name).toBe('book-pages.pdf')
     expect(await widths(saved[0].blob)).toEqual([301, 305, 306])
+  })
+
+  it('saves pages as pictures behind its own door', async () => {
+    render(<ExtractTool door="pictures" />)
+    await choose('Choose a PDF', await pdf(2, 'book.pdf'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Page 2' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save 1 picture' }))
+    await screen.findByText('Your file is ready')
+    expect(saved[0].name).toBe('book-page-1.jpg')
+    const picture = await createImageBitmap(saved[0].blob)
+    // 301 by 400 points at 150 dots per inch.
+    expect([picture.width, picture.height]).toEqual([627, 833])
   })
 
   it('explains a file it cannot open', async () => {
@@ -147,15 +173,15 @@ describe('merge and arrange', () => {
 
 describe('make smaller', () => {
   it('shrinks, then reworks the file when the setting changes', async () => {
-    render(<CompressTool />)
+    render(<CompressTool door="shrink" />)
     const file = await photo(900, 700)
-    await choose('Choose files', file)
+    await choose('Choose photos', file)
     const save = await screen.findByRole('button', { name: 'Save the file' })
     await waitFor(() => expect(save).toHaveProperty('disabled', false), { timeout: 20_000 })
     await userEvent.click(save)
     expect(saved[0].blob.size).toBeLessThan(file.size)
 
-    await userEvent.click(screen.getByLabelText(/Under a size I choose/))
+    await userEvent.click(screen.getByLabelText(/^Under a size/))
     const box = screen.getByLabelText('Each file no bigger than')
     await userEvent.clear(box)
     await userEvent.type(box, '30')
@@ -163,6 +189,20 @@ describe('make smaller', () => {
     await waitFor(() => expect(save).toHaveProperty('disabled', false), { timeout: 20_000 })
     await userEvent.click(save)
     expect(saved[1].blob.size).toBeLessThanOrEqual(30_000)
+  })
+})
+
+describe('before and after', () => {
+  it('shows the result of one of several files, and steps through its pages', async () => {
+    render(<CompressTool door="shrink" />)
+    await choose('Choose photos', await photo(700, 500, 'a.jpg'))
+    await choose('Add files', await pdf(3, 'b.pdf'))
+    await screen.findByRole('heading', { name: 'Make files smaller' })
+    await screen.findByAltText('Before', undefined, { timeout: 20_000 })
+    await userEvent.click(await screen.findByRole('button', { name: 'Preview b.pdf' }, { timeout: 20_000 }))
+    await screen.findByText('Page 1 of 3', undefined, { timeout: 20_000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await screen.findByText('Page 2 of 3')
   })
 })
 
@@ -176,7 +216,7 @@ describe('photo studio', () => {
   it('makes the exact pixels and stays under the limit of a form', async () => {
     render(<PhotoStudio />)
     await choose('Choose a photo', await photo(800, 600))
-    await userEvent.selectOptions(await screen.findByLabelText('What is it for?'), 'bd-photo')
+    await userEvent.click(await screen.findByLabelText(/^BD job form photo/))
     expect(screen.getByLabelText('No bigger than, in KB')).toHaveProperty('value', '100')
     await ready()
     await userEvent.click(screen.getByRole('button', { name: 'Save the picture' }))
@@ -207,16 +247,42 @@ describe('photo studio', () => {
     await userEvent.click(await screen.findByLabelText('Nothing'))
     await screen.findByText(/No person was found/, undefined, { timeout: 20_000 })
     expect(screen.getByLabelText('Kind of file')).toHaveProperty('value', 'png')
-    await userEvent.click(screen.getByLabelText(/Something on a plain background/))
     await ready()
     await userEvent.click(screen.getByRole('button', { name: 'Save the picture' }))
     await waitFor(() => expect(saved[0]?.blob.type).toBe('image/png'))
   })
 
+  it('resizes by percent and shows the finished picture before saving', async () => {
+    render(<PhotoStudio />)
+    await choose('Choose a photo', await photo(800, 600))
+    await userEvent.click(await screen.findByRole('button', { name: '50%' }))
+    expect(screen.getByLabelText('Width')).toHaveProperty('value', '400')
+    expect(screen.getByLabelText('Height')).toHaveProperty('value', '300')
+    await userEvent.click(screen.getByRole('tab', { name: 'Preview' }))
+    await screen.findByAltText('The finished picture', undefined, { timeout: 20_000 })
+    await screen.findByText(/^400 × 300 pixels, /)
+    await ready()
+    await userEvent.click(screen.getByRole('button', { name: 'Save the picture' }))
+    await waitFor(() => expect(saved.length).toBe(1))
+    expect(await size(saved[0].blob)).toEqual([400, 300])
+  })
+
+  it('opens each door at its own settings', async () => {
+    const { unmount } = render(<PhotoStudio door="form" />)
+    await choose('Choose a photo', await photo(800, 600))
+    expect((await screen.findByRole('tab', { name: 'Ready sizes' })).getAttribute('aria-selected')).toBe('true')
+    unmount()
+    render(<PhotoStudio door="background" />)
+    await choose('Choose a photo', await photo(800, 600))
+    expect((await screen.findByRole('tab', { name: 'Background' })).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('radio', { name: 'One colour' })).toHaveProperty('checked', true)
+  })
+
   it('offers print sheets for a passport photo', async () => {
     render(<PhotoStudio />)
     await choose('Choose a photo', await photo(900, 1100))
-    await userEvent.selectOptions(await screen.findByLabelText('What is it for?'), 'passport')
+    await userEvent.click(await screen.findByLabelText(/^Passport/))
+    await userEvent.click(screen.getByRole('tab', { name: 'File' }))
     const sheet = await screen.findByRole('button', { name: /on A4/ })
     await userEvent.click(sheet)
     await waitFor(() => expect(saved[0]?.name).toBe('me-a4-sheet.pdf'))

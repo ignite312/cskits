@@ -1,3 +1,4 @@
+import { Told } from '@/lib/errors'
 import { context2d, drawScaled, makeCanvas, releaseCanvas, type AnyCanvas } from '@/lib/canvas'
 import type { Box, Turn } from './crop'
 import { cleanRim, inkAlpha, personAlpha, plainAlpha, resizeMap, subjectBounds, type Method } from './cutout'
@@ -32,7 +33,7 @@ let weights: Promise<Float32Array> | null = null
 
 export function loadPersonWeights(): Promise<Float32Array> {
   weights ??= fetch('/models/person.bin').then(async (response) => {
-    if (!response.ok) throw new Error('The cut-out helper could not be loaded. Check your connection and try again.')
+    if (!response.ok) throw new Told('The cut-out helper could not be loaded. Check your connection and try again.')
     return readWeights(await response.arrayBuffer())
   })
   weights.catch(() => (weights = null))

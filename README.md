@@ -1,17 +1,30 @@
 # KagojKit
 
-Get papers and photos ready to send, in the browser. Nothing is uploaded.
+PDFs and photos, ready to send. Everything runs in the browser and nothing is uploaded.
 
 ## Tools
 
-| Tool | What it does |
-| --- | --- |
-| **Extract pages** | Pick pages from one PDF by pressing them or typing `1-3, 5`. Save one PDF or one per page. |
-| **Merge & arrange** | Mix PDFs and pictures, drag pages into order, turn, repeat or remove them, and undo. |
-| **Make smaller** | Shrink PDFs and pictures, or ask for a size such as "under 200 KB". Compare before and after. |
-| **Photo studio** | Crop to exact pixels, mm or inches, lock the shape, change the background, stay under a form's KB limit, and print a sheet of copies. |
+**PDF**
 
-The home page takes any file and suggests the tools that suit it. After saving, the next tool opens with the file already in it.
+| Tool | Page | What it does |
+| --- | --- | --- |
+| Extract pages | `/extract` | Press pages or type `1-3, 5`. Save one PDF, or one per page. |
+| Merge & arrange | `/merge` | Mix PDFs and photos, drag pages into order, turn, repeat or remove them, and undo. |
+| Make a PDF smaller | `/compress` | Four levels, or a size such as "under 200 KB". |
+| PDF to pictures | `/pdf-to-pictures` | Save pages as JPG or PNG, for a screen or for print. |
+
+**Photo**
+
+| Tool | Page | What it does |
+| --- | --- | --- |
+| Resize & crop | `/photo` | Exact pixels, mm, inches or percent, with the sides locked together or free. |
+| Passport & form photo | `/form-photo` | Ready sizes for job forms, passports and visas, a KB limit, and print sheets. |
+| Change background | `/background` | White, any colour, blurred, another photo, or none. |
+| Make photos smaller | `/smaller-photos` | The same shrinking as for PDFs, several photos at once. |
+
+Every tool shows the finished result before you save it. The home page takes any file and suggests the tools that suit it, and after saving, the next tool opens with the file already in it.
+
+Eight tools run on four screens, so nothing is built twice: each page opens its screen at the right place through a `door` prop. The list itself lives in `lib/tools.ts`.
 
 ### About quality
 
@@ -47,10 +60,10 @@ npm run typecheck
 ## Structure
 
 ```
-app/            one folder per tool, plus the home page
+app/            one folder per page, plus the home page
 components/
   shell/        header, and passing files from one tool to the next
-  ui/           shared parts: drop circle, choices, page viewer
+  ui/           shared parts: icons, drop circle, tabs, tiles, save bar, page viewer
   extract/  merge/  compress/  photo/
 lib/
   pdf/          open, draw, build and shrink PDFs

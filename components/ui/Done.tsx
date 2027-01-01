@@ -3,8 +3,9 @@
 import { useOpenTool } from '@/components/shell/Handoff'
 import { downloadBlob } from '@/lib/download'
 import { formatBytes } from '@/lib/files'
-import type { ToolId } from '@/lib/tools'
+import { TOOLS, type ToolId } from '@/lib/tools'
 import { useFocusWhen } from './Feedback'
+import { Act, Round } from './Icon'
 
 export type Saved = { blob: Blob; name: string; note?: string }
 
@@ -16,30 +17,47 @@ export function Done({ saved, next, onBack, onRestart }: { saved: Saved; next: N
   const heading = useFocusWhen<HTMLHeadingElement>(saved)
   const file = () => new File([saved.blob], saved.name, { type: saved.blob.type })
   return (
-    <section className="done stack">
-      <h2 ref={heading} tabIndex={-1}>
-        Your file is ready
-      </h2>
-      <p>
-        <strong>{saved.name}</strong>, {formatBytes(saved.blob.size)}. It has been sent to your downloads.
-      </p>
-      {saved.note && <p className="help">{saved.note}</p>}
-      <div className="links">
-        {next.map((step) => (
-          <button key={step.tool} type="button" className="link" onClick={() => open(step.tool, [file()])}>
-            {step.label}
-          </button>
-        ))}
-        <button type="button" className="link" onClick={() => downloadBlob(saved.blob, saved.name)}>
-          Download again
-        </button>
-        <button type="button" className="link" onClick={onBack}>
-          Go back and change something
-        </button>
-        <button type="button" className="link" onClick={onRestart}>
-          Start with another file
-        </button>
+    <section className="done">
+      <div className="done-head">
+        <Round name="check" />
+        <div>
+          <h2 ref={heading} tabIndex={-1}>
+            Your file is ready
+          </h2>
+          <p>
+            <strong>{saved.name}</strong>, {formatBytes(saved.blob.size)}. It is in your downloads.
+          </p>
+          {saved.note && <p className="help">{saved.note}</p>}
+        </div>
       </div>
+      <div className="acts">
+        <Act icon="edit" onClick={onBack}>
+          Change something
+        </Act>
+        <Act icon="save" onClick={() => downloadBlob(saved.blob, saved.name)}>
+          Download again
+        </Act>
+        <Act icon="add" onClick={onRestart}>
+          Start with another file
+        </Act>
+      </div>
+      {next.length > 0 && (
+        <>
+          <h3>Do more with it</h3>
+          <ul className="tool-list across">
+            {next.map((step) => (
+              <li key={step.tool}>
+                <button type="button" className="tool-link" onClick={() => open(step.tool, [file()])}>
+                  <Round name={TOOLS[step.tool].icon} />
+                  <span>
+                    <strong>{step.label}</strong>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }
