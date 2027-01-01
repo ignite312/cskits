@@ -161,7 +161,7 @@ describe('shrinking PDFs', () => {
   })
 
   it('writes files for a second opinion', async () => {
-    const dir = process.env.KAGOJ_OUT
+    const dir = process.env.CSKITS_OUT
     if (!dir) return
     const { writeFileSync } = await import('node:fs')
     writeFileSync(`${dir}/scan.pdf`, scan)

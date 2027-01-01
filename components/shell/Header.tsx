@@ -51,7 +51,7 @@ export function Header() {
       <div className="wrap header-row">
         <Link className="brand" href="/" aria-label={w.site.home}>
           <Mark />
-          <span>KagojKit</span>
+          <span>CSKits</span>
         </Link>
         <button type="button" className="menu-button" aria-expanded={open === 'all'} aria-controls="nav" onClick={() => setOpen(open === 'all' ? null : 'all')}>
           <Icon name={open === 'all' ? 'close' : 'menu'} />

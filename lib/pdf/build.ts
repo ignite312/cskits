@@ -75,8 +75,8 @@ export async function buildPdf(pages: PageSource[], imageSize: ImagePageSize = '
     const title = [...sources.values()][0].doc.getTitle()
     if (title) out.setTitle(title)
   }
-  out.setProducer('KagojKit')
-  out.setCreator('KagojKit')
+  out.setProducer('CSKits')
+  out.setCreator('CSKits')
   return bytesToBlob(await out.save(), 'application/pdf')
 }
 

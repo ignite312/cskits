@@ -32,8 +32,8 @@ const nextConfig = {
     return {
       beforeFiles: [
         { source: '/', has, destination: '/bn' },
-        // One word and no dot, so a page and not a file.
-        { source: '/:page([^./]+)', has, destination: '/bn/:page' },
+        // One word and no dot, so a page and not a file. Not "bn" itself, which the line above may have put there.
+        { source: '/:page((?!bn$)[^./]+)', has, destination: '/bn/:page' },
       ],
     }
   },

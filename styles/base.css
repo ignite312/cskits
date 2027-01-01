@@ -1098,6 +1098,16 @@ select.input {
   }
 }
 
+/* Bangla letters reach higher and lower than Latin ones, so lines that wrap need more room between them. */
+html[lang='bn'] :is(h1, h2, h3, .drop strong, .drop-here div) {
+  line-height: 1.32;
+  letter-spacing: normal;
+}
+
+html[lang='bn'] :is(.act, .acts.packed .act, .tile, .nav-list strong, .tool-link strong) {
+  line-height: 1.38;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

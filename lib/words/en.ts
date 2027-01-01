@@ -17,13 +17,13 @@ export const en = {
   stop: '.',
 
   site: {
-    title: 'KagojKit: PDF and photo tools that stay on your device',
+    title: 'CSKits: PDF and photo tools that stay on your device',
     about: 'Extract, merge and shrink PDFs. Resize photos, make form photos and change backgrounds. See the result before you save. Files never leave your device.',
     skip: 'Skip to the page',
-    home: 'KagojKit home',
+    home: 'CSKits home',
     menu: 'Tools',
     stays: 'Your files stay on this device. Nothing is uploaded.',
-    free: 'KagojKit, free and open',
+    free: 'CSKits, free and open',
     lost: 'There is no page here',
     lostHelp: 'The link may be old. These all work:',
   },
