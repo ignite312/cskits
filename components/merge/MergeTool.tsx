@@ -417,6 +417,7 @@ export function MergeTool() {
               sheet={shown.page === null ? imageSize : undefined}
               title={w.ui.pageOf(items.indexOf(shown) + 1, items.length)}
               onClose={() => setViewing(null)}
+              place={[items.indexOf(shown) + 1, items.length]}
               onStep={(by) => setViewing(items[Math.min(items.length - 1, Math.max(0, items.indexOf(shown) + by))].id)}
             />
           )}

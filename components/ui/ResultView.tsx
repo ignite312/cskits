@@ -82,6 +82,7 @@ export function ResultView({ file, stale, page, count, onPage, name, children }:
           page={1}
           title={title}
           onClose={() => setBig(false)}
+          place={[page, count]}
           onStep={count > 1 ? (by) => onPage(Math.min(count, Math.max(1, page + by))) : undefined}
         />
       )}

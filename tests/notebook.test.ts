@@ -6,6 +6,7 @@ import { example } from '@/components/notebook/example'
 import { highlight } from '@/lib/notebook/highlight'
 import { fitSize, makeNotebook } from '@/lib/notebook/make'
 import { editNode, entriesOf, LOOK, mergeNodes, moveInto, moveNode, newEntry, newSection, nudge, printedOf, removeNode, rowsOf, sortNodes, type Node, type Notebook } from '@/lib/notebook/model'
+import { readMarkdown } from '@/lib/notebook/note'
 import { readProject, writeProject } from '@/lib/notebook/project'
 import { decodeText, fromChooser, readFiles } from '@/lib/notebook/read'
 import { zipFiles } from '@/lib/zip'
@@ -117,6 +118,16 @@ describe('colouring code', () => {
   it('knows words, text and notes apart', () => {
     const styles = (text: string) => Object.fromEntries(highlight(text, 'cpp').flat().map((token) => [token.text.trim(), token.style]))
     expect(styles('return "if"; // for')).toMatchObject({ return: 'keyword', '"if"': 'string', '// for': 'comment' })
+  })
+})
+
+describe('notes in Markdown', () => {
+  it('reads shown formulas wherever they stand', () => {
+    const spans = (source: string) => readMarkdown(source).parts.map((part) => ('spans' in part ? part.spans.map((span) => ('tex' in span ? `[${span.tex}]` : 'text' in span ? span.text : '')).join('') : 'tex' in part ? `block ${part.tex}` : part.kind))
+    expect(spans('- $$a$$\n- $b$ and $$c$$')).toEqual(['[\\displaystyle a]', '[b] and [\\displaystyle c]'])
+    expect(spans('- $$\n  a\n  $$\n- next')).toEqual(['[\\displaystyle a]', 'next'])
+    expect(spans('$$\na\n$$\nafter')).toEqual(['block a', 'after'])
+    expect(spans('It costs $$ and `$$x$$`.\n\nMore')).toEqual(['It costs $$ and $$x$$.', 'More'])
   })
 })
 

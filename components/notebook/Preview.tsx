@@ -69,7 +69,7 @@ export function Preview({ ready, look, stale, page, onPage }: { ready: Ready | n
           {w.ui.next}
         </Act>
       </div>
-      {viewing && ready && <PageViewer file={ready.file} page={at} title={w.ui.pageOf(at, pages)} onClose={() => setViewing(false)} onStep={step} />}
+      {viewing && ready && <PageViewer file={ready.file} page={at} title={w.ui.pageOf(at, pages)} onClose={() => setViewing(false)} onStep={step} place={[at, pages]} />}
     </>
   )
 }

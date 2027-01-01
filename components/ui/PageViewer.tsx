@@ -16,11 +16,13 @@ type Props = {
   title: string
   onClose: () => void
   onStep?: (by: 1 | -1) => void
+  /** Which page of how many this is, so the steps that lead nowhere look that way. */
+  place?: [at: number, of: number]
   children?: React.ReactNode
 }
 
 /** One page, as big as the screen allows, looking the way it will be saved. */
-export function PageViewer({ file, page, turn = 0, sheet = 'picture', title, onClose, onStep, children }: Props) {
+export function PageViewer({ file, page, turn = 0, sheet = 'picture', title, onClose, onStep, place, children }: Props) {
   const { ui } = useWords()
   const dialog = useDialog()
   const [url, setUrl] = useState<string | null>(null)
@@ -84,10 +86,11 @@ export function PageViewer({ file, page, turn = 0, sheet = 'picture', title, onC
         <div className="acts">
           {onStep && (
             <>
-              <Act icon="back" onClick={() => onStep(-1)}>
+              {/* Not really disabled, because then the arrow keys would stop working too. */}
+              <Act icon="back" aria-disabled={place && place[0] <= 1} onClick={() => onStep(-1)}>
                 {ui.previous}
               </Act>
-              <Act icon="next" onClick={() => onStep(1)}>
+              <Act icon="next" aria-disabled={place && place[0] >= place[1]} onClick={() => onStep(1)}>
                 {ui.next}
               </Act>
             </>

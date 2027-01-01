@@ -300,6 +300,7 @@ export function ExtractTool({ door = 'extract' }: { door?: 'extract' | 'pictures
               page={viewing}
               title={w.ui.pageOf(viewing, book.count)}
               onClose={() => setViewing(null)}
+              place={[viewing, book.count]}
               onStep={(by) => setViewing((n) => Math.min(book.count, Math.max(1, (n ?? 1) + by)))}
             >
               <label className="choice">
