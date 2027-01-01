@@ -1,4 +1,4 @@
-# Snapleaf
+# KagojKit
 
 PDFs and photos, ready to send. Everything runs in the browser and nothing is uploaded.
 

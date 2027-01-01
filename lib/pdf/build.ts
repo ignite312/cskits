@@ -74,8 +74,8 @@ export async function buildPdf(pages: PageSource[], imageSize: ImagePageSize = '
     const title = [...sources.values()][0].doc.getTitle()
     if (title) out.setTitle(title)
   }
-  out.setProducer('Snapleaf')
-  out.setCreator('Snapleaf')
+  out.setProducer('KagojKit')
+  out.setCreator('KagojKit')
   return bytesToBlob(await out.save(), 'application/pdf')
 }
 

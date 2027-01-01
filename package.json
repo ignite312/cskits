@@ -1,8 +1,8 @@
 {
-  "name": "snapleaf",
+  "name": "kagojkit",
   "version": "2.0.0",
   "private": true,
-  "description": "Snapleaf: PDF and photo tools that run in the browser",
+  "description": "KagojKit: PDF and photo tools that run in the browser",
   "scripts": {
     "assets": "node scripts/copy-assets.mjs",
     "dev": "npm run assets && next dev",

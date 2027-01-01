@@ -9,7 +9,7 @@ import '@/styles/tools.css'
 const anek = Anek_Bangla({ subsets: ['latin', 'bengali'], variable: '--font-anek', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: { default: 'Snapleaf: PDF and photo tools that stay on your device', template: '%s | Snapleaf' },
+  title: { default: 'KagojKit: PDF and photo tools that stay on your device', template: '%s | KagojKit' },
   description: 'Extract, merge and shrink PDFs. Resize photos, make form photos and change backgrounds. See the result before you save. Files never leave your device.',
 }
 
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="wrap">
             <div className="footer-row">
               <p>Your files stay on this device. Nothing is uploaded.</p>
-              <p>Snapleaf, free and open</p>
+              <p>KagojKit, free and open</p>
             </div>
           </div>
         </footer>

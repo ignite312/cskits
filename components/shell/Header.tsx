@@ -6,14 +6,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon, Round } from '@/components/ui/Icon'
 import { SECTIONS } from '@/lib/tools'
 
-/** A leaf that is also a sheet of paper: one corner is turned down. */
+/** A sheet of paper inside the circle, one corner turned down. */
 function Mark() {
   return (
     <svg width="40" height="40" viewBox="0 0 38 38" aria-hidden="true">
       <circle cx="19" cy="19" r="19" fill="var(--green)" />
-      <path d="M10 28V18a8 8 0 018-8h10v10a8 8 0 01-8 8z" fill="#fff" />
-      <path d="M13.5 24.5l8-8" stroke="var(--green)" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M28 10v6.5L21.5 10z" fill="var(--gold)" />
+      <path d="M12 9h9l6 6v14H12z" fill="#fff" />
+      <path d="M21 9l6 6h-6z" fill="var(--gold)" />
     </svg>
   )
 }
@@ -48,9 +47,9 @@ export function Header() {
         Skip to the page
       </a>
       <div className="wrap header-row">
-        <Link className="brand" href="/" aria-label="Snapleaf home">
+        <Link className="brand" href="/" aria-label="KagojKit home">
           <Mark />
-          <span>Snapleaf</span>
+          <span>KagojKit</span>
         </Link>
         <button type="button" className="menu-button" aria-expanded={open === 'all'} aria-controls="nav" onClick={() => setOpen(open === 'all' ? null : 'all')}>
           <Icon name={open === 'all' ? 'close' : 'menu'} />
