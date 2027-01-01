@@ -29,7 +29,7 @@ export async function prepareBrowser() {
   URL.createObjectURL = () => `blob:test/${++n}`
   URL.revokeObjectURL = () => {}
   const { readFileSync } = await import('node:fs')
-  globalThis.fetch = vi.fn(async () => new Response(readFileSync('public/models/person.bin')))
+  globalThis.fetch = vi.fn(async (url) => new Response(readFileSync(String(url).startsWith('/fonts/') ? `public${url}` : 'public/models/person.bin')))
 }
 
 export async function pdf(pages: number, name: string, width = 300) {

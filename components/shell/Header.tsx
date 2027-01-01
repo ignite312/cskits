@@ -18,9 +18,9 @@ function Mark() {
   )
 }
 
-type Open = 'pdf' | 'photo' | 'all' | null
+type Open = (typeof SECTIONS)[number]['id'] | 'all' | null
 
-/** Two lists of tools. On a computer each has its own button, on a phone one button opens both. */
+/** The lists of tools. On a computer each has its own button, on a phone one button opens both. */
 export function Header() {
   const w = useWords()
   const path = usePath()

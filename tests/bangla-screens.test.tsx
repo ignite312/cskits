@@ -8,6 +8,7 @@ import { CompressTool } from '@/components/compress/CompressTool'
 import { ExtractTool } from '@/components/extract/ExtractTool'
 import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
+import { NotebookTool } from '@/components/notebook/NotebookTool'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
@@ -234,4 +235,22 @@ describe('no English is left', () => {
     expect(saved[0].name).toBe('me-472x531.png')
     expect(missed()).toEqual([])
   })
+
+  it('while making a notebook, down to the editor', async () => {
+    show(<NotebookTool />)
+    expect(missed()).toEqual([])
+    await choose('ফাইল বাছুন', [new File(['int x; // 你'], 'dsu.cpp'), new File(['int y;'], 'flow.cpp'), new File(['x'], 'photo.jpg')])
+    await screen.findByText('২টি লেখা যোগ হয়েছে।')
+    await userEvent.click(await screen.findByRole('button', { name: '১টি দেখে নিন' }, { timeout: 20_000 }))
+    await userEvent.click(screen.getByRole('button', { name: 'বদলান' }))
+    await userEvent.click(screen.getByRole('button', { name: 'নতুন অধ্যায়' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'চেহারা' }))
+    await userEvent.click(screen.getByLabelText('প্রচ্ছদ'))
+    const own = new Set(['dsu', 'flow'])
+    expect(missed().filter((text) => !own.has(text) && !/^aria-label: dsu বদলান$/.test(text))).toEqual([])
+    await ready('PDF সেভ করুন')
+    await userEvent.click(screen.getByRole('button', { name: 'PDF সেভ করুন' }))
+    await screen.findByText('আপনার ফাইল রেডি', undefined, { timeout: 20_000 })
+    expect(saved[0].name).toBe('notebook.pdf')
+  }, 40_000)
 })

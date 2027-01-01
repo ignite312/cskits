@@ -41,6 +41,14 @@ Everything is in English and in Bangla (বাংলা). The button at the top 
 
 Ready sizes include Bangladeshi job form photos and signatures, 35 × 45 mm passport photos, US visa photos and 2 × 2 inch photos. Requirements change, so check the form before you send.
 
+### Code
+
+| Tool | What it does |
+| --- | --- |
+| [Contest notebook](https://kits.srijonproyash.com/notebook) | Turn a folder of code into the printed notebook that programming contests allow: sections, contents with links, colours and one to four columns. |
+
+Add a folder, files, a zip or pasted code, then rename, drag, edit or leave out what you like while the real pages show beside it. It tells you when there are more pages than your contest allows, and can find the code size that fits. Notes in Markdown and LaTeX are printed with their formulas. Save the project to carry on later.
+
 <p align="center">
 <a href="https://kits.srijonproyash.com/merge"><img src="docs/merge.webp" alt="Merge &amp; arrange on a computer: nine numbered pages from a PDF and a photo, with buttons to move, turn, repeat or remove the chosen page" width="73%"></a>
 <a href="https://kits.srijonproyash.com/merge"><img src="docs/merge-phone.webp" alt="The same pages in Merge &amp; arrange on a phone-sized screen" width="24.5%"></a>
@@ -84,6 +92,7 @@ Then open [http://localhost:3000](http://localhost:3000). No environment variabl
 | App | [Next.js](https://nextjs.org) 15, [React](https://react.dev) 19, TypeScript, plain CSS |
 | Reading and drawing PDFs | [PDF.js](https://mozilla.github.io/pdf.js/) |
 | Building and editing PDFs | [pdf-lib](https://pdf-lib.js.org) |
+| The contest notebook | [fontkit](https://github.com/foliojs/fontkit) for Bangla letters and [MathJax](https://www.mathjax.org) for formulas, each loaded only when a notebook needs it |
 | PDF passwords | [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib), loaded only when a password is added or removed |
 | Finding people in photos | Google's [MediaPipe](https://github.com/google-ai-edge/mediapipe) selfie segmenter, run by a small engine in [`person-net.ts`](lib/image/person-net.ts) |
 | Tests | [Vitest](https://vitest.dev) and [Testing Library](https://testing-library.com) |
@@ -95,14 +104,16 @@ components/     the screens: extract, merge, compress, photo, and shared parts
 hooks/          small React helpers
 lib/
   pdf/          open, draw, build and shrink PDFs
+  notebook/     read code, colour it, lay out the pages and write the PDF
   image/        decode, crop, cut out, resize and save pictures
   words/        every word on screen, in English and in Bangla
   tools.ts      the list of tools, and what the home page suggests
 public/models/  the model that finds people, with its license
+public/fonts/   the fonts printed in the contest notebook, with their licenses
 scripts/        copies the PDF reader's files before dev and build
 styles/         base.css for shared parts, tools.css for each screen
 tests/          unit and screen tests
-workers/        shrinking runs here, so the page stays responsive
+workers/        shrinking and making notebooks run here, so the page stays responsive
 ```
 
 Tools that do similar work share a screen. The page for each one opens it ready for its job through a `door` prop, so a fix in one place reaches every tool that uses it. Tools for one PDF share their start and their preview.
@@ -114,6 +125,8 @@ To change the wording, edit [`en.ts`](lib/words/en.ts) and [`bn.ts`](lib/words/b
 - **Quality:** *No quality loss* only packs a file better, so the saving is often small. The other levels save pictures again with less detail. Text in a PDF is never turned into a picture, and a file never comes back bigger.
 - **Cut-outs:** the automatic cut-out looks for a person, and loose hair may need the brush. When nobody is in the photo, it takes away a plain background instead.
 - **Forms:** form fields keep their look after extracting or merging, but can no longer be filled in.
+- **LaTeX notes:** the contest notebook reads headings, lists, bold, italics, code and most math. It is not a full LaTeX, so your own macros, packages, tables and pictures are not supported. What it doesn't know is printed as written, and the entry gets a mark so that you can check it.
+- **Printed code:** the notebook's fonts hold Latin, Greek, Cyrillic, Bangla and most signs. Other letters, such as Chinese or emoji, print as a box, and the entry gets a mark.
 - **Signatures:** making a digitally signed PDF smaller breaks its signature. The app warns you when this happens.
 - **Pages on one sheet:** form answers and notes are printed with the page, but links can no longer be pressed.
 - **Watermarks:** they tell people what a copy is for. A PDF editor can still take one off.
@@ -124,8 +137,10 @@ To change the wording, edit [`en.ts`](lib/words/en.ts) and [`bn.ts`](lib/words/b
 
 The person finder uses the weights of Google's MediaPipe selfie segmenter, under the [Apache License 2.0](public/models/LICENSE.txt). [NOTICE.txt](public/models/NOTICE.txt) says what was changed.
 
+The contest notebook is printed in the [DejaVu](https://dejavu-fonts.github.io) fonts and [Noto Sans Bengali](https://github.com/notofonts/bengali). [NOTICE.txt](public/fonts/notebook/NOTICE.txt) says what was changed.
+
 ## License
 
 CSKits is free to use, change and share under the [MIT License](LICENSE), as long as the copyright notice stays with it. Copyright © 2027 Emon Khan.
 
-That covers the app's own code. The person finder in `public/models`, and its description in `lib/image/person-graph.json`, stay under the Apache License 2.0. The packages that `npm install` adds and the Anek Bangla font keep their own licenses.
+That covers the app's own code. The person finder in `public/models`, and its description in `lib/image/person-graph.json`, stay under the Apache License 2.0. The fonts in `public/fonts` stay under [their own](public/fonts/notebook/NOTICE.txt). The packages that `npm install` adds and the Anek Bangla font keep their own licenses.
