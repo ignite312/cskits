@@ -2,15 +2,17 @@
 
 import { useState } from 'react'
 import { useOpenTool } from '@/components/shell/Handoff'
+import { useWords } from '@/components/shell/Language'
 import { DropCircle } from '@/components/ui/DropCircle'
 import { useFocusWhen } from '@/components/ui/Feedback'
 import { Act, Round } from '@/components/ui/Icon'
 import { PageDrop } from '@/components/ui/PageDrop'
-import { ACCEPT_BOTH, formatBytes, isPdfOrImage, plural } from '@/lib/files'
+import { ACCEPT_BOTH, isPdfOrImage } from '@/lib/files'
 import { suggest, TOOLS } from '@/lib/tools'
 
 /** Drop anything here and pick from the things that make sense for it. */
 export function HomeDrop() {
+  const w = useWords()
   const [files, setFiles] = useState<File[]>([])
   const [skipped, setSkipped] = useState(0)
   const open = useOpenTool()
@@ -28,17 +30,17 @@ export function HomeDrop() {
       <section className="hero">
         <div className="wrap hero-row">
           <div>
-            <h1>PDFs and photos, ready to send</h1>
-            <p>Drop a file in and pick what it needs. Everything happens on your own device, and you see the result before you save it.</p>
+            <h1>{w.home.title}</h1>
+            <p>{w.home.lead}</p>
           </div>
-          <DropCircle title="Choose files" hint="PDFs or photos. You can also drop or paste them." accept={ACCEPT_BOTH} onFiles={add} />
+          <DropCircle title={w.home.choose} hint={w.home.hint} accept={ACCEPT_BOTH} onFiles={add} />
         </div>
       </section>
-      <PageDrop onFiles={add}>Drop to add</PageDrop>
+      <PageDrop onFiles={add}>{w.ui.dropToAdd}</PageDrop>
       {skipped > 0 && (
         <div className="wrap suggest">
           <p className="problem" role="alert">
-            {plural(skipped, 'file is', 'files are')} not a PDF or a photo, so {skipped === 1 ? 'it was' : 'they were'} left out.
+            {w.home.leftOut(skipped)}
           </p>
         </div>
       )}
@@ -47,14 +49,14 @@ export function HomeDrop() {
           <div className="suggest-head">
             <div>
               <h2 ref={heading} tabIndex={-1}>
-                What does it need?
+                {w.home.question}
               </h2>
               <p className="help">
-                {files.length === 1 ? files[0].name : plural(files.length, 'file')}, {formatBytes(total)}
+                {files.length === 1 ? files[0].name : w.ui.files(files.length)}, {w.bytes(total)}
               </p>
             </div>
             <Act icon="close" onClick={() => setFiles([])}>
-              Put back
+              {w.home.putBack}
             </Act>
           </div>
           <ul className="tool-list across">
@@ -63,8 +65,8 @@ export function HomeDrop() {
                 <button type="button" className="tool-link" onClick={() => open(s.tool, files)}>
                   <Round name={TOOLS[s.tool].icon} />
                   <span>
-                    <strong>{s.title}</strong>
-                    <small>{s.why}</small>
+                    <strong>{w.offers[s.title]}</strong>
+                    <small>{w.offers[s.why]}</small>
                   </span>
                 </button>
               </li>

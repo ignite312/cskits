@@ -26,6 +26,17 @@ const nextConfig = {
     config.resolve.alias.canvas = false
     return config
   },
+  /** Someone who chose Bangla gets the ready-made Bangla copy in app/bn, at the same address. */
+  async rewrites() {
+    const has = [{ type: 'cookie', key: 'lang', value: 'bn' }]
+    return {
+      beforeFiles: [
+        { source: '/', has, destination: '/bn' },
+        // One word and no dot, so a page and not a file. Not "bn" itself, which the line above may have put there.
+        { source: '/:page((?!bn$)[^./]+)', has, destination: '/bn/:page' },
+      ],
+    }
+  },
   async headers() {
     return [
       {

@@ -1,18 +1,20 @@
 'use client'
 
 import { useOpenTool } from '@/components/shell/Handoff'
+import { useWords } from '@/components/shell/Language'
 import { downloadBlob } from '@/lib/download'
-import { formatBytes } from '@/lib/files'
 import { TOOLS, type ToolId } from '@/lib/tools'
+import { tell, type Said } from '@/lib/words'
 import { useFocusWhen } from './Feedback'
 import { Act, Round } from './Icon'
 
-export type Saved = { blob: Blob; name: string; note?: string }
+export type Saved = { blob: Blob; name: string; note?: Said }
 
 type Next = { tool: ToolId; label: string }
 
 /** Shown after a save: what was made, and the useful next step with the file already loaded. */
 export function Done({ saved, next, onBack, onRestart }: { saved: Saved; next: Next[]; onBack: () => void; onRestart: () => void }) {
+  const w = useWords()
   const open = useOpenTool()
   const heading = useFocusWhen<HTMLHeadingElement>(saved)
   const file = () => new File([saved.blob], saved.name, { type: saved.blob.type })
@@ -22,28 +24,29 @@ export function Done({ saved, next, onBack, onRestart }: { saved: Saved; next: N
         <Round name="check" />
         <div>
           <h2 ref={heading} tabIndex={-1}>
-            Your file is ready
+            {w.done.title}
           </h2>
           <p>
-            <strong>{saved.name}</strong>, {formatBytes(saved.blob.size)}. It is in your downloads.
+            <strong>{saved.name}</strong>
+            {w.done.where(saved.blob.size)}
           </p>
-          {saved.note && <p className="help">{saved.note}</p>}
+          {saved.note && <p className="help">{tell(w, saved.note)}</p>}
         </div>
       </div>
       <div className="acts">
         <Act icon="edit" onClick={onBack}>
-          Change something
+          {w.done.change}
         </Act>
         <Act icon="save" onClick={() => downloadBlob(saved.blob, saved.name)}>
-          Download again
+          {w.done.again}
         </Act>
         <Act icon="add" onClick={onRestart}>
-          Start with another file
+          {w.done.restart}
         </Act>
       </div>
       {next.length > 0 && (
         <>
-          <h3>Do more with it</h3>
+          <h3>{w.done.more}</h3>
           <ul className="tool-list across">
             {next.map((step) => (
               <li key={step.tool}>

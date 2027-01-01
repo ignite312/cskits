@@ -1,10 +1,8 @@
 import type { Metadata } from 'next'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
+import { WORDS } from '@/lib/words'
 
-export const metadata: Metadata = {
-  title: 'Passport & form photo',
-  description: 'Make a photo at the exact size and KB limit a form asks for, with a plain background. Nothing is uploaded.',
-}
+export const metadata: Metadata = { description: WORDS.en.tools.form.about }
 
 export default function Page() {
   return <PhotoStudio door="form" />

@@ -1,6 +1,7 @@
 'use client'
 
 import { forwardRef, useRef, useState } from 'react'
+import { useWords } from '@/components/shell/Language'
 import { Act, Icon, type IconName } from './Icon'
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
 
 /** The one big shape on the page: press it or drop files on it. */
 export function DropCircle({ title, hint, accept, multiple = true, busy, onFiles }: Props) {
+  const w = useWords()
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   return (
@@ -38,7 +40,7 @@ export function DropCircle({ title, hint, accept, multiple = true, busy, onFiles
         }}
       >
         <Icon name={busy ? 'file' : 'add'} size={44} />
-        <strong role={busy ? 'status' : undefined}>{busy ? 'Opening' : title}</strong>
+        <strong role={busy ? 'status' : undefined}>{busy ? w.ui.opening : title}</strong>
         {!busy && <small>{hint}</small>}
       </button>
       <FileInput ref={input} accept={accept} multiple={multiple} label={title} onFiles={onFiles} />

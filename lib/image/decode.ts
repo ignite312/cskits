@@ -3,17 +3,13 @@ import { MAX_CANVAS_PIXELS, context2d, makeCanvas, type AnyCanvas } from '@/lib/
 
 export class UnreadableImageError extends Told {
   constructor(name: string) {
-    super(
-      /\.hei[cf]$/i.test(name)
-        ? `This browser can't open HEIC photos. Save ${name} as JPG first, or open this page in Safari.`
-        : `${name} could not be opened as a picture.`
-    )
+    super(/\.hei[cf]$/i.test(name) ? 'heic' : 'badPicture', name)
     this.name = 'UnreadableImageError'
   }
 }
 
 /** Decode a picture the right way up, following the camera's rotation note. */
-export async function decodeImage(file: Blob, name = 'This file'): Promise<ImageBitmap> {
+export async function decodeImage(file: Blob, name: string): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' })
   } catch {
@@ -26,7 +22,7 @@ export function fitWithin(width: number, height: number, maxPixels = MAX_CANVAS_
   return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)), scale }
 }
 
-export async function decodeToCanvas(file: Blob, name?: string): Promise<AnyCanvas> {
+export async function decodeToCanvas(file: Blob, name: string): Promise<AnyCanvas> {
   const bitmap = await decodeImage(file, name)
   const size = fitWithin(bitmap.width, bitmap.height)
   const canvas = makeCanvas(size.width, size.height)

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOpenTool, useRecentFiles, useSentFiles } from '@/components/shell/Handoff'
+import { useWords } from '@/components/shell/Language'
 import { FileAct } from '@/components/ui/DropCircle'
 import { Problem } from '@/components/ui/Feedback'
 import { Act, Icon } from '@/components/ui/Icon'
@@ -13,7 +14,7 @@ import { useLeaveWarning } from '@/hooks/useLeaveWarning'
 import { releaseCanvas, type AnyCanvas } from '@/lib/canvas'
 import { downloadBlob } from '@/lib/download'
 import { friendly } from '@/lib/errors'
-import { ACCEPT_IMAGE, baseName, formatBytes, isImageFile } from '@/lib/files'
+import { ACCEPT_IMAGE, baseName, isImageFile } from '@/lib/files'
 import { largestBox, reshape, turnBox, turnPoint, type Box, type Turn } from '@/lib/image/crop'
 import type { Method } from '@/lib/image/cutout'
 import { decodeToCanvas } from '@/lib/image/decode'
@@ -23,6 +24,7 @@ import { isExact, lockedRatio, printDpi, readNumber, resultPixels, sizingFor, ST
 import { findPerson, loadPersonWeights, makeMask, paintStrokes, renderPhoto, turnCanvas, type Background, type CutOut, type Stroke } from '@/lib/image/studio'
 import { makeSheet, planSheet, type Paper } from '@/lib/pdf/sheet'
 import { TOOLS } from '@/lib/tools'
+import { tell, type Said, type Words } from '@/lib/words'
 import { BackgroundPanel, type Brush, type Kind } from './BackgroundPanel'
 import { Finished, type Ready } from './Finished'
 import { SizePanel, type Way } from './SizePanel'
@@ -34,15 +36,19 @@ type Door = 'photo' | 'form' | 'background'
 
 const WAY: Record<Door, Way> = { photo: 'resize', form: 'ready', background: 'resize' }
 
+/** Sizes that were filled in for people use the digits of their language. What they type stays as typed. */
+const inDigits = (size: Sizing, w: Words): Sizing => ({ ...size, width: w.digits(size.width), height: w.digits(size.height), dpi: w.digits(size.dpi) })
+
 const nextFrame = () => new Promise((resolve) => setTimeout(resolve, 30))
 
 /** One studio behind three doors. Each opens it at the part people came for. */
 export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
+  const w = useWords()
   const tool = TOOLS[door]
   const [tab, setTab] = useState<Tab>(door === 'background' ? 'background' : 'size')
   const [view, setView] = useState<'edit' | 'preview'>('edit')
   const [photo, setPhoto] = useState<Photo | null>(null)
-  const [size, setSize] = useState<Sizing>(START_SIZE)
+  const [size, setSize] = useState<Sizing>(() => inDigits(START_SIZE, w))
   const [kind, setKind] = useState<Kind>(door === 'background' ? 'colour' : 'keep')
   const [colour, setColour] = useState('#ffffff')
   const [picture, setPicture] = useState<AnyCanvas | null>(null)
@@ -53,7 +59,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
   /** Nobody was in this photo, so it is cut out as a thing on a plain background. The next photo starts fresh. */
   const [nobody, setNobody] = useState(false)
   const [finding, setFinding] = useState(false)
-  const [cutProblem, setCutProblem] = useState<string | null>(null)
+  const [cutProblem, setCutProblem] = useState<Said | null>(null)
   const [brush, setBrush] = useState<Brush | null>(null)
   const [format, setFormat] = useState<PhotoFormat>('jpg')
   const [limit, setLimit] = useState('')
@@ -61,7 +67,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
   /** The finished picture on screen no longer matches the settings. */
   const [stale, setStale] = useState(true)
   const [working, setWorking] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<Said | null>(null)
   const [saved, setSaved] = useState<{ blob: Blob; name: string } | null>(null)
   /** PNG was picked for an empty background, not by hand, so it goes back to JPG afterwards. */
   const lentPng = useRef(false)
@@ -79,7 +85,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
 
   const add = async (files: File[]) => {
     const file = files.find(isImageFile)
-    if (!file) return setProblem('That is not a picture. This opens JPG, PNG, WebP and other photos.')
+    if (!file) return setProblem(['notPicture'])
     try {
       const source = await decodeToCanvas(file, file.name)
       setPhoto({ name: file.name, source, anchor: null, strokes: [] })
@@ -91,7 +97,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
       setReady(null)
       setView('edit')
       setSaved(null)
-      setProblem(files.length > 1 ? `This works on one photo at a time, so only ${file.name} was opened.` : null)
+      setProblem(files.length > 1 ? ['onePhotoOnly', file.name] : null)
     } catch (error) {
       setProblem(friendly(error))
     }
@@ -158,9 +164,11 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
 
   const cutNote =
     cutOut && !cutOut.plain
-      ? `${nobody ? 'No person was found, and this' : 'This'} background is not plain enough to take away by itself. Move the slider, or rub the background out by hand.`
+      ? nobody
+        ? w.photo.nobodyNotPlain
+        : w.photo.notPlain
       : nobody
-        ? 'No person was found here, so the plain background is taken away instead.'
+        ? w.photo.nobody
         : null
 
   const maxBytes = readNumber(limit) > 0 ? readNumber(limit) * 1000 : null
@@ -210,14 +218,14 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
   }
   const choose = (choice: string) => {
     setSize((now) => {
-      const next = sizingFor(choice, now)
+      const next = inDigits(sizingFor(choice, now), w)
       // Starting to type a size is easier from the size the crop has now.
-      if (choice === 'own' && !isExact(now) && wide && tall) return { ...next, width: String(wide), height: String(tall) }
+      if (choice === 'own' && !isExact(now) && wide && tall) return { ...next, width: w.digits(wide), height: w.digits(tall) }
       return next
     })
     const preset = PRESETS.find((p) => p.id === choice)
     if (!preset) return
-    setLimit(preset.maxKB ? String(preset.maxKB) : '')
+    setLimit(preset.maxKB ? w.digits(preset.maxKB) : '')
     if (preset.format) chooseFormat(preset.format)
     chooseMethod(choice === 'bd-sign' ? 'ink' : 'person')
   }
@@ -254,7 +262,7 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
       const result = fresh ?? (await make())
       downloadBlob(result.blob, fileName)
       setSaved({ blob: result.blob, name: fileName })
-      setProblem(result.fits ? null : 'This is the smallest this picture can be at this size. It is still over your limit.')
+      setProblem(result.fits ? null : ['photoOverLimit'])
     } catch (error) {
       setProblem(friendly(error))
     } finally {
@@ -286,41 +294,37 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
   if (!photo || !crop) {
     return (
       <div className="wrap tool">
-        <PageDrop onFiles={add}>Drop to open</PageDrop>
-        <ToolHead tool={tool}>{tool.line}.</ToolHead>
+        <PageDrop onFiles={add}>{w.ui.dropToOpen}</PageDrop>
+        <ToolHead tool={tool}>{w.tools[door].line + w.stop}</ToolHead>
         <Start
-          drop={{ title: 'Choose a photo', hint: 'JPG, PNG, WebP. You can paste one too.', accept: ACCEPT_IMAGE, multiple: false, onFiles: add }}
+          drop={{ title: w.photo.choose, hint: w.photo.hint, accept: ACCEPT_IMAGE, multiple: false, onFiles: add }}
           fits={isImageFile}
-          problem={<Problem>{problem}</Problem>}
-          points={[
-            ['Exact size', 'in pixels, mm, inches or percent, with ready sizes for job forms, passports and visas.'],
-            ['New background', 'white, any colour, blurred, your own photo, or none at all.'],
-            ['See it first', 'with its real size in KB, before you save.'],
-          ]}
+          problem={<Problem>{problem && tell(w, problem)}</Problem>}
+          points={w.photo.points}
         />
       </div>
     )
   }
 
-  const summary = fresh ? `${fresh.width} × ${fresh.height} pixels, ${formatBytes(fresh.blob.size)}` : waitForSave ? 'Open the preview to see the file size.' : pixels ? 'Getting the picture ready' : ''
+  const summary = fresh ? `${w.photo.pixels(fresh.width, fresh.height)}, ${w.bytes(fresh.blob.size)}` : waitForSave ? w.photo.openPreview : pixels ? w.photo.getting : ''
 
   return (
     <div className="wrap tool">
-      <PageDrop onFiles={add}>Drop to open instead</PageDrop>
+      <PageDrop onFiles={add}>{w.photo.dropInstead}</PageDrop>
       <ToolHead tool={tool}>
-        {photo.name}, {photo.source.width} × {photo.source.height} pixels
+        {photo.name}, {w.photo.pixels(photo.source.width, photo.source.height)}
       </ToolHead>
       <div className="studio">
         <div className="stage-side">
           <Tabs
             id="view"
-            label="Edit or preview"
+            label={w.photo.views}
             plain
             value={view}
             onChange={setView}
             tabs={[
-              { value: 'edit', label: 'Edit', icon: 'edit' },
-              { value: 'preview', label: 'Preview', icon: 'eye' },
+              { value: 'edit', label: w.photo.edit, icon: 'edit' },
+              { value: 'preview', label: w.ui.preview, icon: 'eye' },
             ]}
           />
           <TabPanel id="view" value="preview" open={view === 'preview'}>
@@ -341,19 +345,19 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
             </div>
             <div className="acts centre packed">
               <Act icon="left" onClick={() => turnPhoto('left')}>
-                Turn left
+                {w.ui.turnLeft}
               </Act>
               <Act icon="right" onClick={() => turnPhoto('right')}>
-                Turn right
+                {w.ui.turnRight}
               </Act>
               <Act icon="mirror" onClick={() => turnPhoto('mirror')}>
-                Mirror
+                {w.photo.mirror}
               </Act>
               <Act icon="reset" disabled={!photo.anchor} onClick={() => setPhoto({ ...photo, anchor: null })}>
-                Whole photo
+                {w.photo.whole}
               </Act>
               <FileAct icon="shrink" accept={ACCEPT_IMAGE} multiple={false} onFiles={add}>
-                New photo
+                {w.photo.another}
               </FileAct>
             </div>
           </TabPanel>
@@ -362,13 +366,13 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
         <div className="panel">
           <Tabs
             id="set"
-            label="Settings"
+            label={w.photo.settings}
             value={tab}
             onChange={setTab}
             tabs={[
-              { value: 'size', label: 'Size', icon: 'size' },
-              { value: 'background', label: 'Background', icon: 'background' },
-              { value: 'file', label: 'File', icon: 'file' },
+              { value: 'size', label: w.photo.size, icon: 'size' },
+              { value: 'background', label: w.photo.background, icon: 'background' },
+              { value: 'file', label: w.photo.file, icon: 'file' },
             ]}
           />
           <TabPanel id="set" value="size" open={tab === 'size'}>
@@ -408,14 +412,14 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
               onUndo={() => setPhoto({ ...photo, strokes: photo.strokes.slice(0, -1) })}
             />
             {cutting && isExact(size) && method === 'person' && (
-              <p className="help after">Some offices, the US State Department among them, refuse photos that were edited. For those, retake the photo in front of a plain wall.</p>
+              <p className="help after">{w.photo.refused}</p>
             )}
           </TabPanel>
           <TabPanel id="set" value="file" open={tab === 'file'}>
             <div className="stack">
               <div className="pair two-up">
                 <label className="field">
-                  <span>Kind of file</span>
+                  <span>{w.photo.kind}</span>
                   <select className="input" value={format} onChange={(e) => chooseFormat(e.target.value as PhotoFormat)}>
                     <option value="jpg">JPG</option>
                     <option value="png">PNG</option>
@@ -423,26 +427,26 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
                   </select>
                 </label>
                 <label className="field">
-                  <span>No bigger than, in KB</span>
-                  <input className="input" inputMode="numeric" placeholder="No limit" value={limit} onChange={(e) => setLimit(e.target.value)} />
+                  <span>{w.photo.limit}</span>
+                  <input className="input" inputMode="numeric" placeholder={w.photo.noLimit} value={limit} onChange={(e) => setLimit(e.target.value)} />
                 </label>
               </div>
-              <div className="chips" role="group" aria-label="Common limits">
-                {['', '50', '100', '200', '500'].map((kb) => (
-                  <button key={kb} type="button" className="chip" aria-pressed={limit === kb} onClick={() => setLimit(kb)}>
-                    {kb ? `${kb} KB` : 'No limit'}
+              <div className="chips" role="group" aria-label={w.ui.commonLimits}>
+                {[0, 50, 100, 200, 500].map((kb) => (
+                  <button key={kb} type="button" className="chip" aria-pressed={(limit ? readNumber(limit) : 0) === kb} onClick={() => setLimit(kb ? w.digits(kb) : '')}>
+                    {kb ? w.bytes(kb * 1000) : w.photo.noLimit}
                   </button>
                 ))}
               </div>
-              {kind === 'clear' && format === 'jpg' && <p className="notice">JPG can’t hold an empty background, so it turns white. Choose PNG to keep it empty.</p>}
+              {kind === 'clear' && format === 'jpg' && <p className="notice">{w.photo.jpgFills}</p>}
               {printable && (
                 <div>
-                  <h3>A sheet to print</h3>
-                  <p className="help">Copies at their true size, with lines to cut along.</p>
+                  <h3>{w.photo.sheet}</h3>
+                  <p className="help">{w.photo.sheetHelp}</p>
                   <div className="acts">
                     {sheets.map(({ paper, count }) => (
                       <Act key={paper} icon="print" disabled={working || waitingForCut} onClick={() => saveSheet(paper)}>
-                        {`${count} on ${paper === 'a4' ? 'A4' : '4 × 6 inch paper'}`}
+                        {paper === 'a4' ? w.photo.onA4(count) : w.photo.onSmall(count)}
                       </Act>
                     ))}
                   </div>
@@ -450,30 +454,30 @@ export function PhotoStudio({ door = 'photo' }: { door?: Door }) {
               )}
             </div>
           </TabPanel>
-          {fresh && !fresh.fits && <Problem>This is the smallest this picture can be at this size. Make the width and height smaller to fit your limit.</Problem>}
+          {fresh && !fresh.fits && <Problem>{w.photo.overLimit}</Problem>}
         </div>
       </div>
 
       <SaveBar>
-        <button type="button" className="mini" aria-label={view === 'preview' ? 'Back to editing' : 'Preview the finished picture'} onClick={() => setView(view === 'preview' ? 'edit' : 'preview')}>
+        <button type="button" className="mini" aria-label={view === 'preview' ? w.photo.backToEdit : w.photo.seeFinished} onClick={() => setView(view === 'preview' ? 'edit' : 'preview')}>
           {ready ? <img src={ready.url} alt="" className={stale ? 'stale' : undefined} /> : <Icon name="eye" />}
         </button>
         <div className="grow">
-          <Problem>{problem}</Problem>
+          <Problem>{problem && tell(w, problem)}</Problem>
           {saved ? (
-            <p role="status">Saved {saved.name}.</p>
+            <p role="status">{w.photo.savedAs(saved.name)}</p>
           ) : (
             !problem && <p role="status">{summary}</p>
           )}
         </div>
         {saved && (
           <Act icon="merge" onClick={() => openTool('merge', [new File([saved.blob], saved.name, { type: saved.blob.type })])}>
-            Put it in a PDF
+            {w.photo.toPdf}
           </Act>
         )}
         <button type="button" className="main-button" disabled={!pixels || working || waitingForCut || (!fresh && !waitForSave)} onClick={save}>
           <Icon name="save" />
-          {working ? 'Saving' : 'Save the picture'}
+          {working ? w.photo.saving : w.photo.save}
         </button>
       </SaveBar>
     </div>

@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { useWords } from '@/components/shell/Language'
 import { Act } from './Icon'
 
 /** Stays at the bottom of the screen. On a phone the choices fold away behind a button, so the pages keep the screen. */
 export function SaveBar({ options, children }: { options?: React.ReactNode; children: React.ReactNode }) {
+  const { ui } = useWords()
   const [open, setOpen] = useState(false)
   return (
     <div className="bar">
@@ -16,7 +18,7 @@ export function SaveBar({ options, children }: { options?: React.ReactNode; chil
       <div className="bar-row">
         {options && (
           <Act icon={open ? 'close' : 'options'} className="phone-only" aria-expanded={open} aria-controls="save-options" onClick={() => setOpen(!open)}>
-            {open ? 'Close' : 'Options'}
+            {open ? ui.close : ui.options}
           </Act>
         )}
         {children}

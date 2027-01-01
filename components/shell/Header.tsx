@@ -1,10 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Round } from '@/components/ui/Icon'
 import { SECTIONS } from '@/lib/tools'
+import { LangSwitch } from './LangSwitch'
+import { usePath, useWords } from './Language'
 
 /** A sheet of paper inside the circle, one corner turned down. */
 function Mark() {
@@ -21,7 +22,8 @@ type Open = 'pdf' | 'photo' | 'all' | null
 
 /** Two lists of tools. On a computer each has its own button, on a phone one button opens both. */
 export function Header() {
-  const path = usePathname()
+  const w = useWords()
+  const path = usePath()
   const [open, setOpen] = useState<Open>(null)
   const header = useRef<HTMLElement>(null)
   useEffect(() => setOpen(null), [path])
@@ -44,18 +46,18 @@ export function Header() {
   return (
     <header ref={header} className={path === '/' ? 'header on-mint' : 'header'}>
       <a className="skip" href="#main">
-        Skip to the page
+        {w.site.skip}
       </a>
       <div className="wrap header-row">
-        <Link className="brand" href="/" aria-label="KagojKit home">
+        <Link className="brand" href="/" aria-label={w.site.home}>
           <Mark />
-          <span>KagojKit</span>
+          <span>CSKits</span>
         </Link>
         <button type="button" className="menu-button" aria-expanded={open === 'all'} aria-controls="nav" onClick={() => setOpen(open === 'all' ? null : 'all')}>
           <Icon name={open === 'all' ? 'close' : 'menu'} />
-          {open === 'all' ? 'Close' : 'Tools'}
+          {open === 'all' ? w.ui.close : w.site.menu}
         </button>
-        <nav id="nav" className={open === 'all' ? 'nav open' : 'nav'} aria-label="Tools">
+        <nav id="nav" className={open === 'all' ? 'nav open' : 'nav'} aria-label={w.site.menu}>
           {SECTIONS.map((section) => (
             <div key={section.id} className="nav-group">
               <button
@@ -65,18 +67,18 @@ export function Header() {
                 aria-controls={`nav-${section.id}`}
                 onClick={() => setOpen(open === section.id ? null : section.id)}
               >
-                {section.name} tools
+                {w.sections[section.id].tools}
                 <Icon name="down" size={18} />
               </button>
-              <p className="nav-title">{section.name}</p>
+              <p className="nav-title">{w.sections[section.id].name}</p>
               <ul id={`nav-${section.id}`} className={open === section.id ? 'nav-list open' : 'nav-list'}>
                 {section.tools.map((tool) => (
                   <li key={tool.id}>
                     <Link href={tool.href} aria-current={path === tool.href ? 'page' : undefined} onClick={() => setOpen(null)}>
                       <Round name={tool.icon} small />
                       <span>
-                        <strong>{tool.name}</strong>
-                        <small>{tool.line}</small>
+                        <strong>{w.tools[tool.id].name}</strong>
+                        <small>{w.tools[tool.id].line}</small>
                       </span>
                     </Link>
                   </li>
@@ -85,6 +87,7 @@ export function Header() {
             </div>
           ))}
         </nav>
+        <LangSwitch />
       </div>
     </header>
   )

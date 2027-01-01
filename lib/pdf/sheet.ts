@@ -3,9 +3,9 @@ import { bytesToBlob } from '@/lib/files'
 
 export type Paper = 'a4' | '4x6'
 
-const PAPER: Record<Paper, { width: number; height: number; name: string }> = {
-  a4: { width: 595.28, height: 841.89, name: 'A4' },
-  '4x6': { width: 288, height: 432, name: '4 × 6 in' },
+const PAPER: Record<Paper, { width: number; height: number }> = {
+  a4: { width: 595.28, height: 841.89 },
+  '4x6': { width: 288, height: 432 },
 }
 
 const GAP = 8
@@ -25,7 +25,7 @@ export function planSheet(paper: Paper, width: number, height: number) {
 /** A page full of the same photo at its true printed size, with thin lines to cut along. */
 export async function makeSheet(photo: Uint8Array, paper: Paper, width: number, height: number): Promise<{ blob: Blob; count: number }> {
   const plan = planSheet(paper, width, height)
-  if (!plan.count) throw new Told(`One photo is bigger than ${PAPER[paper].name} paper.`)
+  if (!plan.count) throw new Told('sheetTooSmall', paper)
   const { PDFDocument, rgb } = await import('pdf-lib')
   const pdf = await PDFDocument.create()
   const image = photo[0] === 0xff ? await pdf.embedJpg(photo) : await pdf.embedPng(photo)

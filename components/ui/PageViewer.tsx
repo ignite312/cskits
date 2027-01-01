@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useWords } from '@/components/shell/Language'
 import { useDialog } from '@/hooks/useDialog'
 import type { ImagePageSize } from '@/lib/pdf/build'
 import { drawToUrl } from '@/lib/thumbs'
@@ -20,6 +21,7 @@ type Props = {
 
 /** One page, as big as the screen allows, looking the way it will be saved. */
 export function PageViewer({ file, page, turn = 0, sheet = 'picture', title, onClose, onStep, children }: Props) {
+  const { ui } = useWords()
   const dialog = useDialog()
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -64,12 +66,12 @@ export function PageViewer({ file, page, turn = 0, sheet = 'picture', title, onC
       <div className="viewer-row">
         <p role="status">{title}</p>
         <Act icon="close" onClick={onClose}>
-          Close
+          {ui.close}
         </Act>
       </div>
       <div className={turn % 180 ? 'viewer-page sideways' : 'viewer-page'}>
         {!picture ? (
-          <p className="help">{failed ? 'This page has no preview.' : 'Opening the page'}</p>
+          <p className="help">{failed ? ui.pageNoPreview : ui.openingPage}</p>
         ) : sheet === 'picture' ? (
           picture
         ) : (
@@ -83,10 +85,10 @@ export function PageViewer({ file, page, turn = 0, sheet = 'picture', title, onC
           {onStep && (
             <>
               <Act icon="back" onClick={() => onStep(-1)}>
-                Previous
+                {ui.previous}
               </Act>
               <Act icon="next" onClick={() => onStep(1)}>
-                Next
+                {ui.next}
               </Act>
             </>
           )}

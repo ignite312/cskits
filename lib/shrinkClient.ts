@@ -1,7 +1,8 @@
 import { Told } from './errors'
 import type { Level, Shrunk } from './shrink'
+import type { Said } from './words'
 
-type Reply = { id: number; progress?: number; result?: Shrunk; error?: string }
+type Reply = { id: number; progress?: number; result?: Shrunk; error?: Said }
 
 /** Keeps the page responsive by doing the work elsewhere, and falls back to this thread in older browsers. */
 export class Shrinker {
@@ -25,12 +26,12 @@ export class Shrinker {
         if (data.progress !== undefined) return onProgress(data.progress)
         finish()
         if (data.result) resolve(data.result)
-        else reject(new Told(data.error ?? 'This file could not be made smaller.'))
+        else reject(new Told(...(data.error ?? (['notSmaller'] as const))))
       }
       const fail = () => {
         finish()
         this.stop()
-        reject(new Told(`${file.name} was too big for this device to work on.`))
+        reject(new Told('tooBigHere', file.name))
       }
       worker.addEventListener('message', listen)
       worker.addEventListener('error', fail)
