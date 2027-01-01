@@ -8,8 +8,10 @@ import { ExtractTool } from '@/components/extract/ExtractTool'
 import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
+import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
+import { StampTool } from '@/components/stamp/StampTool'
 import * as studio from '@/lib/image/studio'
 import { choose, pdf, photo, prepareBrowser } from './browser'
 
@@ -290,5 +292,59 @@ describe('photo studio', () => {
     const sheet = await screen.findByRole('button', { name: /on A4/ })
     await userEvent.click(sheet)
     await waitFor(() => expect(saved[0]?.name).toBe('me-a4-sheet.pdf'))
+  })
+})
+
+describe('page numbers and watermark', () => {
+  it('previews a page, minds a wrong page number, and saves every page', async () => {
+    render(<StampTool />)
+    await choose('Choose a PDF', await pdf(3, 'notes.pdf'))
+    await screen.findByAltText('Page 1 of 3', undefined, { timeout: 20_000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByAltText('Page 2 of 3')
+
+    const from = screen.getByLabelText('First page to number')
+    await userEvent.clear(from)
+    await userEvent.type(from, '9')
+    expect((await screen.findByRole('alert')).textContent).toContain('from 1 to 3')
+    const save = screen.getByRole('button', { name: 'Save the PDF' })
+    expect(save).toHaveProperty('disabled', true)
+    await userEvent.clear(from)
+    await userEvent.type(from, '2')
+    await userEvent.click(screen.getByLabelText('Both'))
+    await userEvent.click(save)
+    await screen.findByText('Your file is ready')
+    expect(saved[0].name).toBe('notes-marked.pdf')
+    expect(await widths(saved[0].blob)).toEqual([301, 302, 303])
+  })
+
+  it('asks for the picture before it saves a picture watermark', async () => {
+    render(<StampTool />)
+    await choose('Choose a PDF', await pdf(1, 'notes.pdf'))
+    await userEvent.click(await screen.findByLabelText('Watermark'))
+    await userEvent.click(screen.getByLabelText('A picture'))
+    expect(screen.getByRole('button', { name: 'Save the PDF' })).toHaveProperty('disabled', true)
+    expect(screen.getByText(/^Choose a picture for the watermark/)).toBeTruthy()
+  })
+
+  it('sends photos to the photo tools and says when it took only one PDF', async () => {
+    render(<StampTool />)
+    fireEvent.change(screen.getByLabelText('Choose a PDF', { selector: 'input' }), { target: { files: [await photo()] } })
+    expect((await screen.findByRole('alert')).textContent).toContain('not a PDF')
+  })
+})
+
+describe('several pages on one sheet', () => {
+  it('says how much paper it takes, previews each sheet and saves them', async () => {
+    render(<SheetsTool />)
+    await choose('Choose a PDF', await pdf(9, 'slides.pdf'))
+    await screen.findByText(/^9 pages on 5 sheets/)
+    await userEvent.click(screen.getByLabelText('4 pages'))
+    await screen.findByText('9 pages on 3 sheets. Printed on both sides, that is 2 pieces of paper.')
+    await screen.findByAltText('Sheet 1 of 3', undefined, { timeout: 20_000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Save the PDF' }))
+    await screen.findByText('Your file is ready')
+    expect(saved[0].name).toBe('slides-per-sheet.pdf')
+    expect(await widths(saved[0].blob)).toEqual([595, 595, 595])
   })
 })
