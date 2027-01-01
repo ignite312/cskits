@@ -1,3 +1,4 @@
+import { friendly } from '@/lib/errors'
 import { shrinkFile, type Level } from '@/lib/shrink'
 
 type Ask = { id: number; file: File; level: Level; asJpg: boolean }
@@ -10,6 +11,6 @@ scope.onmessage = async ({ data: { id, file, level, asJpg } }) => {
     const result = await shrinkFile(file, level, asJpg, (progress) => scope.postMessage({ id, progress }))
     scope.postMessage({ id, result })
   } catch (error) {
-    scope.postMessage({ id, error: (error as Error).message })
+    scope.postMessage({ id, error: friendly(error) })
   }
 }

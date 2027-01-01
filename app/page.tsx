@@ -1,24 +1,13 @@
-import Link from 'next/link'
 import { HomeDrop } from '@/components/home/HomeDrop'
-import { TOOL_LIST } from '@/lib/tools'
+import { ToolLists } from '@/components/home/ToolLists'
 
 export default function Home() {
   return (
     <>
       <HomeDrop />
-      <section className="wrap all-tools">
-        <h2>Or start with a tool</h2>
-        <ul className="rows">
-          {TOOL_LIST.map((tool) => (
-            <li key={tool.id}>
-              <Link className="row-link" href={tool.href}>
-                <strong>{tool.name}</strong>
-                <span>{tool.line}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="wrap all-tools">
+        <ToolLists />
+      </div>
       <section className="promise">
         <div className="wrap">
           <h2>Nothing is uploaded</h2>

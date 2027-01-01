@@ -1,17 +1,20 @@
 'use client'
 
 import { forwardRef, useRef, useState } from 'react'
+import { Act, Icon, type IconName } from './Icon'
 
 type Props = {
   title: string
   hint: string
   accept: string
   multiple?: boolean
+  /** Files are being opened right now. */
+  busy?: boolean
   onFiles: (files: File[]) => void
 }
 
 /** The one big shape on the page: press it or drop files on it. */
-export function DropCircle({ title, hint, accept, multiple = true, onFiles }: Props) {
+export function DropCircle({ title, hint, accept, multiple = true, busy, onFiles }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   return (
@@ -19,6 +22,7 @@ export function DropCircle({ title, hint, accept, multiple = true, onFiles }: Pr
       <button
         type="button"
         className={over ? 'drop over' : 'drop'}
+        disabled={busy}
         onClick={() => input.current?.click()}
         onDragOver={(e) => {
           e.preventDefault()
@@ -33,8 +37,9 @@ export function DropCircle({ title, hint, accept, multiple = true, onFiles }: Pr
           if (files.length) onFiles(files)
         }}
       >
-        <strong>{title}</strong>
-        <small>{hint}</small>
+        <Icon name={busy ? 'file' : 'add'} size={44} />
+        <strong role={busy ? 'status' : undefined}>{busy ? 'Opening' : title}</strong>
+        {!busy && <small>{hint}</small>}
       </button>
       <FileInput ref={input} accept={accept} multiple={multiple} label={title} onFiles={onFiles} />
     </>
@@ -49,6 +54,8 @@ export const FileInput = forwardRef<HTMLInputElement, { accept: string; multiple
         type="file"
         className="hidden"
         tabIndex={-1}
+        // The visible button does this job, so screen readers should not meet it twice.
+        aria-hidden="true"
         aria-label={label}
         accept={accept}
         multiple={multiple}
@@ -63,14 +70,14 @@ export const FileInput = forwardRef<HTMLInputElement, { accept: string; multiple
   }
 )
 
-/** A text link that opens the file chooser. */
-export function FileLink({ children, accept, multiple = true, onFiles }: { children: string; accept: string; multiple?: boolean; onFiles: (files: File[]) => void }) {
+/** A toolbar button that opens the file chooser. */
+export function FileAct({ children, icon = 'add', accept, multiple = true, onFiles }: { children: string; icon?: IconName; accept: string; multiple?: boolean; onFiles: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <button type="button" className="link" onClick={() => input.current?.click()}>
+      <Act icon={icon} onClick={() => input.current?.click()}>
         {children}
-      </button>
+      </Act>
       <FileInput ref={input} accept={accept} multiple={multiple} label={children} onFiles={onFiles} />
     </>
   )

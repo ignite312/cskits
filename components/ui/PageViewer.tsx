@@ -1,46 +1,51 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useDialog } from '@/hooks/useDialog'
+import type { ImagePageSize } from '@/lib/pdf/build'
 import { drawToUrl } from '@/lib/thumbs'
+import { Act } from './Icon'
 
 type Props = {
   file: File
   page: number
   turn?: number
+  /** For a photo that becomes a page: how it will sit on the paper. */
+  sheet?: ImagePageSize
   title: string
   onClose: () => void
   onStep?: (by: 1 | -1) => void
   children?: React.ReactNode
 }
 
-/** One page, as big as the screen allows. */
-export function PageViewer({ file, page, turn = 0, title, onClose, onStep, children }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
+/** One page, as big as the screen allows, looking the way it will be saved. */
+export function PageViewer({ file, page, turn = 0, sheet = 'picture', title, onClose, onStep, children }: Props) {
+  const dialog = useDialog()
   const [url, setUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    const element = dialog.current!
-    element.showModal?.()
-    return () => element.close?.()
-  }, [])
+  const [failed, setFailed] = useState(false)
+  const [wide, setWide] = useState(false)
 
   useEffect(() => {
     let gone = false
     let made: string | null = null
     const edge = Math.min(2400, Math.round(Math.max(window.innerWidth, window.innerHeight) * Math.min(2, window.devicePixelRatio || 1)))
+    setFailed(false)
     drawToUrl(file, page, edge)
       .then((next) => {
         made = next
         if (gone) URL.revokeObjectURL(next)
         else setUrl(next)
       })
-      .catch(() => {})
+      .catch(() => !gone && setFailed(true))
     return () => {
       gone = true
       setUrl(null)
       if (made) URL.revokeObjectURL(made)
     }
   }, [file, page])
+
+  const style = turn ? { transform: `rotate(${turn}deg)` } : undefined
+  const picture = url && <img src={url} alt={title} style={sheet === 'picture' ? style : undefined} onLoad={(e) => setWide(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight)} />
 
   return (
     <dialog
@@ -58,21 +63,31 @@ export function PageViewer({ file, page, turn = 0, title, onClose, onStep, child
     >
       <div className="viewer-row">
         <p role="status">{title}</p>
-        <button type="button" className="link" onClick={onClose}>
+        <Act icon="close" onClick={onClose}>
           Close
-        </button>
+        </Act>
       </div>
-      <div className="viewer-page">{url ? <img src={url} alt={title} style={turn ? { transform: `rotate(${turn}deg)` } : undefined} /> : <p className="help">Opening the page</p>}</div>
+      <div className={turn % 180 ? 'viewer-page sideways' : 'viewer-page'}>
+        {!picture ? (
+          <p className="help">{failed ? 'This page has no preview.' : 'Opening the page'}</p>
+        ) : sheet === 'picture' ? (
+          picture
+        ) : (
+          <div className={`sheet${wide ? ' wide' : ''}${sheet === 'a4-margin' ? ' margin' : ''}`} style={style}>
+            {picture}
+          </div>
+        )}
+      </div>
       <div className="viewer-row">
-        <div className="links">
+        <div className="acts">
           {onStep && (
             <>
-              <button type="button" className="link" onClick={() => onStep(-1)}>
+              <Act icon="back" onClick={() => onStep(-1)}>
                 Previous
-              </button>
-              <button type="button" className="link" onClick={() => onStep(1)}>
+              </Act>
+              <Act icon="next" onClick={() => onStep(1)}>
                 Next
-              </button>
+              </Act>
             </>
           )}
         </div>

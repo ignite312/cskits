@@ -149,7 +149,7 @@ export function Stage({ source, mask, background, crop, ratio, brush, onCrop, on
     <div
       ref={stage}
       className={!brush && mask && background.kind === 'clear' ? 'stage checks' : 'stage'}
-      style={{ width: `min(100%, calc(68vh * ${source.width / source.height}))`, aspectRatio: `${source.width} / ${source.height}` }}
+      style={{ width: `min(100%, calc(var(--stage-tall) * ${source.width / source.height}))`, aspectRatio: `${source.width} / ${source.height}` }}
     >
       <canvas ref={canvas} role="img" aria-label="Your photo" />
       {brush ? (

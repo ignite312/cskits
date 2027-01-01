@@ -1,6 +1,8 @@
 import { Choices } from '@/components/ui/Choices'
-import { FileLink } from '@/components/ui/DropCircle'
+import { FileAct } from '@/components/ui/DropCircle'
 import { Problem } from '@/components/ui/Feedback'
+import { Act } from '@/components/ui/Icon'
+import { Tiles } from '@/components/ui/Tiles'
 import { ACCEPT_IMAGE } from '@/lib/files'
 import type { Method } from '@/lib/image/cutout'
 import type { Background } from '@/lib/image/studio'
@@ -25,6 +27,7 @@ type Props = {
   amount: number
   busy: boolean
   problem: string | null
+  note: string | null
   brush: Brush | null
   strokes: number
   onKind: (kind: Kind) => void
@@ -38,19 +41,18 @@ type Props = {
 
 export function BackgroundPanel(p: Props) {
   return (
-    <section className="stack">
-      <h2>Background</h2>
-      <Choices
+    <div className="stack">
+      <Tiles
         legend="What should be behind?"
-        inline
+        many
         value={p.kind}
         onChange={p.onKind}
-        options={[
+        tiles={[
           { value: 'keep', label: 'Keep it' },
           { value: 'colour', label: 'One colour' },
           { value: 'clear', label: 'Nothing' },
           { value: 'blur', label: 'Blurred' },
-          { value: 'picture', label: 'My picture' },
+          { value: 'picture', label: 'My photo' },
         ]}
       />
       {p.kind === 'colour' && (
@@ -64,9 +66,9 @@ export function BackgroundPanel(p: Props) {
         </div>
       )}
       {p.kind === 'picture' && (
-        <FileLink accept={ACCEPT_IMAGE} multiple={false} onFiles={([file]) => p.onPicture(file)}>
-          {p.hasPicture ? 'Choose another background picture' : 'Choose the background picture'}
-        </FileLink>
+        <FileAct accept={ACCEPT_IMAGE} multiple={false} onFiles={([file]) => p.onPicture(file)}>
+          {p.hasPicture ? 'Choose another background' : 'Choose the background photo'}
+        </FileAct>
       )}
       {p.kind !== 'keep' && (
         <>
@@ -87,6 +89,7 @@ export function BackgroundPanel(p: Props) {
           <p role="status" className="help">
             {p.busy ? 'Finding the outline' : ''}
           </p>
+          {p.note && <p className="notice">{p.note}</p>}
           <Problem>{p.problem}</Problem>
           {p.brush ? (
             <div className="stack">
@@ -104,22 +107,22 @@ export function BackgroundPanel(p: Props) {
                 <span>Brush size</span>
                 <input className="range" type="range" min={0.008} max={0.16} step={0.002} value={p.brush.size} onChange={(e) => p.onBrush({ ...p.brush!, size: Number(e.target.value) })} />
               </label>
-              <div className="links">
-                <button type="button" className="link" disabled={!p.strokes} onClick={p.onUndo}>
+              <div className="acts">
+                <Act icon="undo" disabled={!p.strokes} onClick={p.onUndo}>
                   Undo
-                </button>
-                <button type="button" className="link" onClick={() => p.onBrush(null)}>
+                </Act>
+                <Act icon="check" onClick={() => p.onBrush(null)}>
                   Finish fixing
-                </button>
+                </Act>
               </div>
             </div>
           ) : (
-            <button type="button" className="link" disabled={p.busy} onClick={() => p.onBrush({ keep: true, size: 0.05 })}>
+            <Act icon="brush" disabled={p.busy} onClick={() => p.onBrush({ keep: true, size: 0.05 })}>
               Fix the outline by hand
-            </button>
+            </Act>
           )}
         </>
       )}
-    </section>
+    </div>
   )
 }

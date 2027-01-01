@@ -3,6 +3,6 @@ person.bin
 These are the weights of "selfie_segmenter", a model made by Google for MediaPipe and shared under
 the Apache License 2.0. The full licence is in LICENSE.txt next to this file.
 
-Changed for KagojKit: the weights were taken out of selfie_segmenter.tflite and stored one after
+Changed for Snapleaf: the weights were taken out of selfie_segmenter.tflite and stored one after
 another as 16-bit floats, with their values unchanged. The network's steps are described in
 lib/image/person-graph.json and run by lib/image/person-net.ts.
