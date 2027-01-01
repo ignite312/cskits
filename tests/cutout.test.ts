@@ -4,7 +4,7 @@ import { context2d, makeCanvas } from '@/lib/canvas'
 import { inkAlpha, plainAlpha } from '@/lib/image/cutout'
 import { halfToFloat, PERSON_SIZE, readWeights, runPersonNet } from '@/lib/image/person-net'
 import graph from '@/lib/image/person-graph.json'
-import { makeMask, paintStrokes, renderPhoto } from '@/lib/image/studio'
+import { findPerson, makeMask, paintStrokes, renderPhoto } from '@/lib/image/studio'
 import { scene } from './helpers'
 
 const file = readFileSync('public/models/person.bin')
@@ -26,6 +26,28 @@ const pixels = (c: ReturnType<typeof makeCanvas>) => context2d(c, true).getImage
 const at = (data: Uint8ClampedArray, width: number, x: number, y: number) => [...data.slice((y * width + x) * 4, (y * width + x) * 4 + 4)]
 
 describe('the person finder', () => {
+  it('does not take a ball or a shirt for a person, which would leave the picture blank', async () => {
+    const things: [string, string, [number, number][]][] = [
+      ['#d8cfc0', '#8a2f2f', Array.from({ length: 48 }, (_, i) => [600 + 250 * Math.cos((i * Math.PI) / 24), 450 + 250 * Math.sin((i * Math.PI) / 24)])],
+      ['#d8cfc0', '#8a2f2f', [[420, 200], [780, 200], [980, 360], [880, 460], [790, 400], [790, 780], [410, 780], [410, 400], [320, 460], [220, 360]]],
+    ]
+    for (const [wall, paint, outline] of things) {
+      const canvas = makeCanvas(1200, 900)
+      const ctx = context2d(canvas, true)
+      ctx.fillStyle = wall
+      ctx.fillRect(0, 0, 1200, 900)
+      ctx.fillStyle = paint
+      ctx.beginPath()
+      outline.forEach(([x, y]) => ctx.lineTo(x, y))
+      ctx.fill()
+      expect(findPerson(canvas, weights).found).toBe(false)
+      const { mask, plain } = await makeMask(canvas, 'plain', null, null)
+      expect(plain).toBe(true)
+      expect(at(pixels(mask), 1200, 600, 450)[3]).toBe(255)
+      expect(at(pixels(mask), 1200, 60, 60)[3]).toBe(0)
+    }
+  })
+
   it('reads 16-bit floats', () => {
     expect([0x3c00, 0xc000, 0x3800, 0, 0x0001].map(halfToFloat)).toEqual([1, -2, 0.5, 0, 2 ** -24])
   })
