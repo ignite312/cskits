@@ -14,6 +14,8 @@
 
 KagojKit gets documents and photos ready to send: pick pages out of a PDF, join several files into one, fit a file under an upload limit, or make a photo the exact size a form asks for. There is no account and nothing to install. Drop a file on the home page and it suggests the tools that suit it.
 
+Everything is in English and in Bangla (বাংলা). The button at the top of every page switches between them and remembers the choice. Page numbers and sizes can be typed in either kind of digits.
+
 *Kagoj* (কাগজ) is the Bangla word for paper.
 
 ## Tools
@@ -86,11 +88,13 @@ Then open [http://localhost:3000](http://localhost:3000). No environment variabl
 
 ```text
 app/            one folder per page, plus the home page
+  bn/           the same pages in Bangla, served to people who chose it
 components/     the screens: extract, merge, compress, photo, and shared parts
 hooks/          small React helpers
 lib/
   pdf/          open, draw, build and shrink PDFs
   image/        decode, crop, cut out, resize and save pictures
+  words/        every word on screen, in English and in Bangla
   tools.ts      the list of tools, and what the home page suggests
 public/models/  the model that finds people, with its license
 scripts/        copies the PDF reader's files before dev and build
@@ -100,6 +104,8 @@ workers/        shrinking runs here, so the page stays responsive
 ```
 
 The eight tools share four screens. Except for merge, which has its own, each page opens its screen ready for one job through a `door` prop, so a fix in one place reaches every tool that uses it.
+
+To change the wording, edit [`en.ts`](lib/words/en.ts) and [`bn.ts`](lib/words/bn.ts). The type check names any line that the Bangla list lacks, and the note at the top of `en.ts` says what a new tool needs.
 
 ## Good to know
 

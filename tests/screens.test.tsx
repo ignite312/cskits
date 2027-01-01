@@ -11,53 +11,21 @@ import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
 import * as studio from '@/lib/image/studio'
-import { fileFrom, scene } from './helpers'
+import { choose, pdf, photo, prepareBrowser } from './browser'
 
 const push = vi.hoisted(() => vi.fn())
 const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/' }))
 vi.mock('@/lib/download', () => ({ downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }) }))
 
-beforeAll(async () => {
-  // jsdom's own files can't be read back, so use Node's.
-  Object.assign(globalThis, await import('node:buffer').then(({ Blob, File }) => ({ Blob, File })))
-  // pdf.js runs its worker code in this thread when it finds it here.
-  ;(globalThis as Record<string, unknown>).pdfjsWorker = await import('pdfjs-dist/build/pdf.worker.js' as string)
-
-  // Give jsdom's canvas elements real pixels.
-  type Real = OffscreenCanvas & { inner: unknown }
-  const real = new WeakMap<HTMLCanvasElement, Real>()
-  const of = (element: HTMLCanvasElement) => {
-    let canvas = real.get(element)
-    if (!canvas || canvas.width !== Math.max(1, element.width) || canvas.height !== Math.max(1, element.height)) {
-      canvas = new OffscreenCanvas(element.width, element.height) as Real
-      real.set(element, canvas)
-    }
-    return canvas
-  }
-  Object.defineProperty(HTMLCanvasElement.prototype, 'inner', { get(this: HTMLCanvasElement) { return of(this).inner } })
-  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) { return of(this).getContext('2d') } as never
-  HTMLCanvasElement.prototype.toBlob = function (done, type, quality) { void of(this).convertToBlob({ type, quality }).then(done) }
-  let n = 0
-  URL.createObjectURL = () => `blob:test/${++n}`
-  URL.revokeObjectURL = () => {}
-  const { readFileSync } = await import('node:fs')
-  globalThis.fetch = vi.fn(async () => new Response(readFileSync('public/models/person.bin')))
-})
+beforeAll(prepareBrowser)
 beforeEach(() => {
   saved.length = 0
   push.mockClear()
 })
 afterEach(cleanup)
 
-async function pdf(pages: number, name: string, width = 300) {
-  const doc = await PDFDocument.create()
-  for (let i = 1; i <= pages; i++) doc.addPage([width + i, 400])
-  return new File([(await doc.save()) as BlobPart], name, { type: 'application/pdf' })
-}
-const photo = (w = 400, h = 300, name = 'me.jpg') => fileFrom(scene(w, h), name, 'image/jpeg')
 const widths = async (blob: Blob) => (await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()))).getPages().map((p) => Math.round(p.getWidth()))
-const choose = (label: string, files: File | File[]) => userEvent.upload(screen.getByLabelText(label, { selector: 'input' }), files)
 
 describe('home', () => {
   it('suggests tools for what was dropped and opens one with the files', async () => {

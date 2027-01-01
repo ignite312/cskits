@@ -172,7 +172,7 @@ export const bn: Words = {
     all: 'সব',
     odd: 'বিজোড়',
     even: 'জোড়',
-    others: 'বাকিগুলো',
+    others: 'বাকি সব',
     clear: 'মুছুন',
     another: 'অন্যটা খুলুন',
     help: 'পেজ বাছতে তার ওপর চাপ দিন।',
