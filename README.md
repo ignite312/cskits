@@ -26,6 +26,8 @@ KagojKit gets documents and photos ready to send: pick pages out of a PDF, join 
 | [Merge & arrange](https://kits.srijonproyash.com/merge) | Join PDFs and photos. Drag pages into order, turn, repeat or remove them, and undo. |
 | [Make a PDF smaller](https://kits.srijonproyash.com/compress) | Choose a quality level, or a limit such as 200 KB. Compare before and after side by side. |
 | [PDF to pictures](https://kits.srijonproyash.com/pdf-to-pictures) | Save pages as JPG or PNG, sharp enough for a screen or for print. |
+| [Page numbers & watermark](https://kits.srijonproyash.com/page-numbers) | Number the pages in English or Bangla digits, or mark each one with your words or a picture. |
+| [Several pages on one sheet](https://kits.srijonproyash.com/pages-per-sheet) | Print 2, 4, 6, 9 or 16 pages on each sheet of paper, with text still sharp. |
 
 ### Photo
 
@@ -99,7 +101,7 @@ tests/          unit and screen tests
 workers/        shrinking runs here, so the page stays responsive
 ```
 
-The eight tools share four screens. Except for merge, which has its own, each page opens its screen ready for one job through a `door` prop, so a fix in one place reaches every tool that uses it.
+Tools that do similar work share a screen. The page for each one opens it ready for its job through a `door` prop, so a fix in one place reaches every tool that uses it. Tools for one PDF share their start and their preview.
 
 ## Good to know
 
@@ -107,6 +109,8 @@ The eight tools share four screens. Except for merge, which has its own, each pa
 - **Cut-outs:** the automatic cut-out looks for a person, and loose hair may need the brush. When nobody is in the photo, it takes away a plain background instead.
 - **Forms:** form fields keep their look after extracting or merging, but can no longer be filled in.
 - **Signatures:** making a digitally signed PDF smaller breaks its signature. The app warns you when this happens.
+- **Pages on one sheet:** form answers and notes are printed with the page, but links can no longer be pressed.
+- **Watermarks:** they tell people what a copy is for. A PDF editor can still take one off.
 - **Locked PDFs:** remove the password first.
 - **HEIC photos:** these open only in browsers that can read them, such as Safari.
 

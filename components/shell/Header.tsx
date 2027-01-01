@@ -71,7 +71,7 @@ export function Header() {
                 <Icon name="down" size={18} />
               </button>
               <p className="nav-title">{w.sections[section.id].name}</p>
-              <ul id={`nav-${section.id}`} className={open === section.id ? 'nav-list open' : 'nav-list'}>
+              <ul id={`nav-${section.id}`} className={`nav-list${section.tools.length > 5 ? ' long' : ''}${open === section.id ? ' open' : ''}`}>
                 {section.tools.map((tool) => (
                   <li key={tool.id}>
                     <Link href={tool.href} aria-current={path === tool.href ? 'page' : undefined} onClick={() => setOpen(null)}>

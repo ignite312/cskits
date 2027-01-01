@@ -597,6 +597,12 @@
   transition: opacity 0.15s;
 }
 
+.result-frame img {
+  max-width: 100%;
+  max-height: 62vh;
+  outline: 1px solid var(--line);
+}
+
 .stale .preview-frame,
 .stale .finished-frame,
 img.stale {
@@ -1029,6 +1035,10 @@ img.stale {
 
   .compare img {
     max-height: 48vh;
+  }
+
+  .result-frame img {
+    max-height: 44vh;
   }
 
   .preview-frame {
