@@ -1,0 +1,9 @@
+Fonts of the contest notebook
+
+DejaVuSans.ttf, DejaVuSans-Bold.ttf, DejaVuSansMono.ttf, DejaVuSansMono-Bold.ttf and
+DejaVuSansMono-Oblique.ttf come from the DejaVu fonts 2.37, https://dejavu-fonts.github.io.
+Changed: letters, signs and layout tables that the notebook doesn't use were taken out, to make the files smaller.
+Their license is in LICENSE-DejaVu.txt.
+
+NotoSansBengali-Regular.ttf comes from the Noto fonts 3.011, https://github.com/notofonts/bengali.
+Its license, the SIL Open Font License 1.1, is in LICENSE-NotoSansBengali.txt.

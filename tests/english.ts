@@ -1,6 +1,6 @@
 /** Names that stay in Latin letters in Bangla too. */
-const SAME = /CSKits|Safari|PDF|JPG|JPEG|PNG|WebP|HEIC|zip|KB|MB|px|A4|DPI|Shift|English/g
-const FILES = /[\w-]+\.(pdf|jpg|png|webp|zip|txt)/g
+const SAME = /CSKits|Safari|PDF|JPG|JPEG|PNG|WebP|HEIC|zip|KB|MB|px|A4|DPI|Shift|English|JavaScript|Java|Python|Kotlin|Rust|Go|Shell|Vim/g
+const FILES = /[\w-]+\.(pdf|jpg|png|webp|zip|txt|cpp|py|json)/g
 
 const ownWords = (text: string) => text.replace(FILES, '').replace(SAME, '')
 

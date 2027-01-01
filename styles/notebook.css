@@ -1,0 +1,338 @@
+/* ---------- Contest notebook ---------- */
+
+.ways {
+  margin-top: 28px;
+}
+
+.maker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 500px;
+  gap: 48px;
+  align-items: start;
+}
+
+.paper {
+  position: relative;
+  display: grid;
+  place-items: center;
+  --tall: 74vh;
+  width: min(100%, var(--tall) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  margin: 0 auto 6px;
+  background: #fff;
+  outline: 1px solid var(--faint);
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: opacity 0.15s;
+}
+
+.paper:disabled {
+  cursor: default;
+}
+
+.paper:focus-visible {
+  outline: 3px solid var(--gold);
+}
+
+.paper img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Quick changes finish before this shows. */
+.paper.stale img {
+  opacity: 0.55;
+  transition: opacity 0.2s 0.5s;
+}
+
+.maker-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.maker-news {
+  margin-bottom: 20px;
+  font-size: 18px;
+}
+
+.maker-news summary {
+  min-height: 44px;
+  display: list-item;
+  padding-top: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.maker-news .help {
+  overflow-wrap: anywhere;
+}
+
+.maker-news .help strong {
+  color: var(--ink);
+}
+
+.maker-tools {
+  gap: 0 22px;
+}
+
+.maker-count .act {
+  color: var(--green);
+}
+
+.over {
+  color: var(--red);
+}
+
+/* ---------- Sections and entries ---------- */
+
+.tree {
+  margin-top: 14px;
+  border-top: 1.5px solid var(--ink);
+}
+
+.tree li {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-right: 6px;
+}
+
+.tree-row:hover,
+.tree .on > .tree-row {
+  background: var(--wash);
+}
+
+.tree .on > .tree-row {
+  box-shadow: inset 0 -2px 0 var(--green);
+}
+
+.tree-grip {
+  flex: none;
+  width: 32px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--grey);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tree-grip .icon {
+  stroke-width: 2.6;
+}
+
+.tree-fold {
+  flex: none;
+  width: 34px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+}
+
+.tree-fold.closed .icon {
+  transform: rotate(-90deg);
+}
+
+.tree-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 0 4px;
+  font-size: 19px;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.tree-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.on > .tree-row .tree-name span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.section > .tree-row .tree-name span {
+  font-weight: 600;
+}
+
+.tree-name small,
+.tree-page {
+  flex: none;
+  padding-top: 3px;
+  color: var(--grey);
+  font-size: 16px;
+}
+
+.tree .off > .tree-row .tree-name {
+  color: #6f8684;
+  text-decoration: line-through;
+}
+
+.tree-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tree-open {
+  padding: 4px 0 14px 32px;
+}
+
+.tree-open .acts {
+  gap: 0 20px;
+}
+
+.tree-open .act {
+  min-height: 46px;
+  font-size: 17px;
+}
+
+.tree-open .notice {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+/* Where a dragged row will land. */
+.tree .lifted {
+  opacity: 0.35;
+}
+
+.tree .drop-before::before,
+.tree .drop-after > .tree-row::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--green);
+  z-index: 1;
+}
+
+.tree .drop-before::before {
+  top: -2px;
+}
+
+.tree .drop-after > .tree-row {
+  position: relative;
+}
+
+.tree .drop-after > .tree-row::after {
+  bottom: -2px;
+}
+
+.tree .drop-into > .tree-row {
+  background: var(--mint);
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+
+/* ---------- Writing one entry ---------- */
+
+.writer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.writer .main-button {
+  align-self: flex-start;
+}
+
+.writer-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 32px;
+}
+
+.writer-text {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.writer-text textarea {
+  flex: 1;
+  min-height: 160px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--wash);
+  color: inherit;
+  font: 16px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+  tab-size: 4;
+  resize: none;
+}
+
+.ask-name {
+  width: min(560px, calc(100% - 32px));
+  height: auto;
+  margin: auto;
+  padding: 24px 32px 32px;
+  border: 1.5px solid var(--ink);
+}
+
+@media (max-width: 1100px) {
+  .maker {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .paper {
+    --tall: 42vh;
+  }
+
+  /* Sorting needs the screen for the list. While the look changes, the page stays in view. */
+  .maker:not(.looking) .stage-side {
+    position: static;
+  }
+}
+
+@media (max-width: 900px) {
+  .maker-names {
+    gap: 14px;
+  }
+
+  .tree-open {
+    padding-left: 8px;
+  }
+
+  .writer {
+    gap: 10px;
+  }
+
+  .writer-top {
+    grid-template-columns: minmax(0, 1fr) 140px;
+    gap: 16px;
+  }
+}
