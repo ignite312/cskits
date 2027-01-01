@@ -10,6 +10,7 @@ import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { PasswordTool } from '@/components/password/PasswordTool'
+import { ReadTool } from '@/components/read/ReadTool'
 import { ScanTool } from '@/components/scan/ScanTool'
 import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { HandoffProvider } from '@/components/shell/Handoff'
@@ -17,7 +18,7 @@ import { Header } from '@/components/shell/Header'
 import { StampTool } from '@/components/stamp/StampTool'
 import { context2d, makeCanvas } from '@/lib/canvas'
 import * as studio from '@/lib/image/studio'
-import { choose, pdf, photo, prepareBrowser, sample } from './browser'
+import { choose, fakeReader, pdf, photo, prepareBrowser, sample } from './browser'
 import { picturesOn, wordsOn } from './pages'
 import { fileFrom, scene, sheetOnTable } from './helpers'
 
@@ -26,6 +27,9 @@ const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/' }))
 vi.mock('next/font/google', () => ({ Galada: () => ({ className: '', style: { fontFamily: 'serif' } }) }))
 vi.mock('@/lib/download', () => ({ downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }) }))
+
+const reader = fakeReader()
+vi.mock('tesseract.js', () => ({ createWorker: () => reader.createWorker() }))
 
 beforeAll(prepareBrowser)
 beforeEach(() => {
@@ -165,6 +169,71 @@ describe('scan to PDF', () => {
     await choose('Choose photos', [await notes('one.jpg'), new File(['x'], 'bad.jpg', { type: 'image/jpeg' })])
     expect((await screen.findByRole('alert', undefined, { timeout: 20_000 })).textContent).toContain('bad.jpg')
     expect(places()).toEqual(['one.jpg'])
+  })
+})
+
+describe('text from a picture', () => {
+  const box = () => screen.getByRole('textbox') as HTMLTextAreaElement
+  const copied = vi.fn(async (_: string) => {})
+  const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+  beforeEach(() => {
+    copied.mockClear()
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copied } })
+  })
+
+  it('reads every photo, shows doubtful words and copies it all', async () => {
+    reader.pages.splice(0, 9, 'The library opens\nat nime? daily.', 'Bring two photos.')
+    render(<ReadTool />)
+    await choose('Choose photos', [await photo(400, 300, 'a.jpg'), await photo(400, 300, 'b.jpg')])
+    await waitFor(() => expect(button('Copy all the text').disabled).toBe(false), { timeout: 20_000 })
+    expect(box().value).toBe('The library opens\nat nime daily.')
+    fireEvent.click(button('nime'))
+    expect(box().value.slice(box().selectionStart, box().selectionEnd)).toBe('nime')
+
+    fireEvent.click(button('Join the lines'))
+    expect(box().value).toBe('The library opens at nime daily.')
+    fireEvent.click(button('Bring the lines back'))
+    expect(box().value).toBe('The library opens\nat nime daily.')
+    fireEvent.change(box(), { target: { value: 'The library opens at nine.' } })
+    expect(screen.queryByRole('button', { name: 'nime' })).toBeNull()
+
+    fireEvent.click(button('Copy all the text'))
+    await screen.findByText(/^Copied/)
+    expect(copied).toHaveBeenCalledWith('The library opens at nine.\n\nBring two photos.')
+    fireEvent.click(button('Save as a text file'))
+    expect(saved[0].name).toBe('a.txt')
+    expect(await saved[0].blob.text()).toBe('The library opens at nine.\n\nBring two photos.')
+    fireEvent.click(button('Next'))
+    expect(box().value).toBe('Bring two photos.')
+  })
+
+  it('keeps what was typed when the picture changes, until asked to read again', async () => {
+    reader.pages.splice(0, 9, 'first', 'second', 'third')
+    render(<ReadTool />)
+    await choose('Choose photos', await photo())
+    await waitFor(() => expect(box().value).toBe('first'), { timeout: 20_000 })
+    fireEvent.click(button('Turn right'))
+    await waitFor(() => expect(box().value).toBe('second'), { timeout: 20_000 })
+    fireEvent.change(box(), { target: { value: 'mine' } })
+    fireEvent.click(button('Turn right'))
+    await screen.findByText(/The picture has changed/, undefined, { timeout: 20_000 })
+    expect(box().value).toBe('mine')
+    fireEvent.click(button('Read again'))
+    await waitFor(() => expect(box().value).toBe('third'), { timeout: 20_000 })
+  })
+
+  it('says when text is hard to read or missing, and selects it when copying is not allowed', async () => {
+    reader.pages.splice(0, 9, '~ mc dwri', '')
+    copied.mockRejectedValueOnce(new Error('not allowed'))
+    render(<ReadTool />)
+    await choose('Choose photos', await photo())
+    await screen.findByText(/hard to read/, undefined, { timeout: 20_000 })
+    fireEvent.click(button('Copy the text'))
+    await screen.findByText(/did not allow copying/)
+    expect(box().value.slice(box().selectionStart, box().selectionEnd)).toBe('~ mc dwri')
+    fireEvent.click(button('Read again'))
+    await screen.findByText(/No text was found/, undefined, { timeout: 20_000 })
+    expect(button('Copy the text').disabled).toBe(true)
   })
 })
 

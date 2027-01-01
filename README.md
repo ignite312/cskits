@@ -40,6 +40,7 @@ Everything is in English and in Bangla (বাংলা). The button at the top 
 | [Passport & form photo](https://kits.srijonproyash.com/form-photo) | Start from a ready size, stay under a KB limit, and make a print sheet on A4 or 4 × 6 inch paper. |
 | [Change background](https://kits.srijonproyash.com/background) | White, any colour, blurred, another photo, or none. Touch up the outline with a brush. |
 | [Make photos smaller](https://kits.srijonproyash.com/smaller-photos) | Shrink several photos at once and keep their width and height where possible. |
+| [Text from a picture](https://kits.srijonproyash.com/text-from-picture) | Copy printed Bangla and English out of photos and screenshots. It straightens the page first and points at the words it is not sure of. |
 
 Ready sizes include Bangladeshi job form photos and signatures, 35 × 45 mm passport photos, US visa photos and 2 × 2 inch photos. Requirements change, so check the form before you send.
 
@@ -61,7 +62,7 @@ Add a folder, files, a zip or pasted code, then rename, drag, edit or leave out 
 
 - **Files stay on your device.** All the work happens in the browser. The app has no upload endpoint and no account system.
 - **Other sites are blocked.** A [content security policy](next.config.js) stops the page from loading code from other sites or sending requests to them.
-- **Everything it needs comes from the same address.** The PDF reader, the font and the model that finds people are all served by the app itself.
+- **Everything it needs comes from the same address.** The PDF reader, the text reader, the font and the model that finds people are all served by the app itself.
 
 ## Run it yourself
 
@@ -85,7 +86,7 @@ Then open [http://localhost:3000](http://localhost:3000). No environment variabl
 | `npm run lint` | Checks the code style |
 | `npm run typecheck` | Checks the types |
 
-`dev` and `build` first copy the PDF reader's files from `node_modules` into `public/vendor`. They also download the Anek Bangla and Galada fonts from Google Fonts, so that step needs an internet connection. Visitors to the site never contact Google.
+`dev` and `build` first copy the files of the PDF reader and the text reader from `node_modules` into `public/vendor`. They also download the Anek Bangla and Galada fonts from Google Fonts, so that step needs an internet connection. Visitors to the site never contact Google.
 
 ## How it is built
 
@@ -97,6 +98,7 @@ Then open [http://localhost:3000](http://localhost:3000). No environment variabl
 | The contest notebook | [fontkit](https://github.com/foliojs/fontkit) for Bangla letters and [MathJax](https://www.mathjax.org) for formulas, each loaded only when a notebook needs it |
 | PDF passwords | [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib), loaded only when a password is added or removed |
 | Finding people in photos | Google's [MediaPipe](https://github.com/google-ai-edge/mediapipe) selfie segmenter, run by a small engine in [`person-net.ts`](lib/image/person-net.ts) |
+| Reading text in pictures | [Tesseract.js](https://github.com/naptha/tesseract.js) with its Bangla and English data, about 6 MB that is fetched when the first picture is read and then kept in the browser |
 | Tests | [Vitest](https://vitest.dev) and [Testing Library](https://testing-library.com) |
 
 ```text
@@ -108,11 +110,12 @@ lib/
   pdf/          open, draw, build and shrink PDFs
   notebook/     read code, colour it, lay out the pages and write the PDF
   image/        decode, crop, cut out, resize and save pictures
+  text/         read and tidy the text in pictures
   words/        every word on screen, in English and in Bangla
   tools.ts      the list of tools, and what the home page suggests
 public/models/  the model that finds people, with its license
 public/fonts/   the fonts printed in the contest notebook, with their licenses
-scripts/        copies the PDF reader's files before dev and build
+scripts/        copies the files of both readers before dev and build
 styles/         base.css for shared parts, tools.css for each screen
 tests/          unit and screen tests
 workers/        shrinking, scanning and making notebooks run here, so the page stays responsive
@@ -126,6 +129,7 @@ To change the wording, edit [`en.ts`](lib/words/en.ts) and [`bn.ts`](lib/words/b
 
 - **Quality:** *No quality loss* only packs a file better, so the saving is often small. The other levels save pictures again with less detail. Text in a PDF is never turned into a picture, and a file never comes back bigger.
 - **Scans:** the paper is found by its edges, so show the whole sheet on a table of another colour. When it isn't found, mark the corners yourself. A curled or folded page is pulled straight at its corners only, so the curve stays.
+- **Text from pictures:** printed text reads well. On our test pages, 97 to 100 of every 100 letters came out right from clean Bangla and English pages and screenshots, and 95 to 100 from slanted, shaded photos. Lines that mix both languages can drop to 90. Handwriting mostly comes out wrong, above all in Bangla. Check names and numbers.
 - **Cut-outs:** the automatic cut-out looks for a person, and loose hair may need the brush. When nobody is in the photo, it takes away a plain background instead.
 - **Forms:** form fields keep their look after extracting or merging, but can no longer be filled in. *Fill & sign* makes the boxes you filled in part of the page, and leaves the others open.
 - **LaTeX notes:** the contest notebook reads headings, lists, bold, italics, code and most math. It is not a full LaTeX, so your own macros, packages, tables and pictures are not supported. What it doesn't know is printed as written, and the entry gets a mark so that you can check it.
@@ -139,6 +143,8 @@ To change the wording, edit [`en.ts`](lib/words/en.ts) and [`bn.ts`](lib/words/b
 ## Credits
 
 The person finder uses the weights of Google's MediaPipe selfie segmenter, under the [Apache License 2.0](public/models/LICENSE.txt). [NOTICE.txt](public/models/NOTICE.txt) says what was changed.
+
+Text in pictures is read by [Tesseract](https://github.com/tesseract-ocr/tesseract) and its language data, under the Apache License 2.0.
 
 The contest notebook is printed in the [DejaVu](https://dejavu-fonts.github.io) fonts and [Noto Sans Bengali](https://github.com/notofonts/bengali). [NOTICE.txt](public/fonts/notebook/NOTICE.txt) says what was changed.
 

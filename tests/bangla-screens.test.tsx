@@ -15,11 +15,12 @@ import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
 import { LanguageProvider } from '@/components/shell/Language'
 import { PasswordTool } from '@/components/password/PasswordTool'
+import { ReadTool } from '@/components/read/ReadTool'
 import { ScanTool } from '@/components/scan/ScanTool'
 import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { StampTool } from '@/components/stamp/StampTool'
 import type { Lang } from '@/lib/words'
-import { choose, pdf, photo, prepareBrowser } from './browser'
+import { choose, fakeReader, pdf, photo, prepareBrowser } from './browser'
 import { hasLatinDigits, leftInEnglish } from './english'
 import { fileFrom, scene, sheetOnTable } from './helpers'
 
@@ -27,6 +28,9 @@ const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/' }))
 vi.mock('next/font/google', () => ({ Galada: () => ({ className: '', style: { fontFamily: 'serif' } }) }))
 vi.mock('@/lib/download', () => ({ downloadBlob: (blob: Blob, name: string) => saved.push({ blob, name }) }))
+
+const reader = fakeReader()
+vi.mock('tesseract.js', () => ({ createWorker: () => reader.createWorker() }))
 
 beforeAll(prepareBrowser)
 beforeEach(() => {
@@ -181,6 +185,23 @@ describe('no English is left', () => {
     expect(missed()).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: '২টি পেজ সেভ করুন' }))
     await screen.findByText('আপনার ফাইল রেডি', undefined, { timeout: 20_000 })
+    expect(missed()).toEqual([])
+  })
+
+  it('while reading text from pictures', async () => {
+    reader.pages.splice(0, 9, 'নদীর পানি? মাঠে', '~ কখগ', '')
+    show(<ReadTool />)
+    await choose('ছবি বাছুন', [await photo(400, 300, 'a.jpg'), await photo(400, 300, 'b.jpg')])
+    await ready('সব লেখা কপি করুন')
+    screen.getByRole('button', { name: 'পানি' })
+    expect(missed()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'টেক্সট ফাইল হিসেবে সেভ করুন' }))
+    screen.getByText(/a\.txt নামে সেভ হয়েছে/)
+    fireEvent.click(screen.getByRole('button', { name: 'পরের' }))
+    screen.getByText(/হাতের লেখা সাধারণত/)
+    expect(missed()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'আবার পড়ুন' }))
+    await screen.findByText(/কোনো লেখা পাওয়া যায়নি/, undefined, { timeout: 20_000 })
     expect(missed()).toEqual([])
   })
 

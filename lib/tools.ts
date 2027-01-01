@@ -2,7 +2,7 @@ import type { IconName } from '@/components/ui/Icon'
 import { isImageFile, isPdfFile } from './files'
 import type { Words } from './words'
 
-export type ToolId = 'extract' | 'merge' | 'scan' | 'compress' | 'fill' | 'pictures' | 'stamp' | 'sheets' | 'password' | 'photo' | 'form' | 'background' | 'shrink' | 'notebook'
+export type ToolId = 'extract' | 'merge' | 'scan' | 'compress' | 'fill' | 'pictures' | 'stamp' | 'sheets' | 'password' | 'photo' | 'form' | 'background' | 'shrink' | 'read' | 'notebook'
 
 export type Tool = { id: ToolId; href: string; icon: IconName }
 
@@ -21,13 +21,14 @@ export const TOOLS: Record<ToolId, Tool> = {
   form: { id: 'form', href: '/form-photo', icon: 'form' },
   background: { id: 'background', href: '/background', icon: 'background' },
   shrink: { id: 'shrink', href: '/smaller-photos', icon: 'shrink' },
+  read: { id: 'read', href: '/text-from-picture', icon: 'read' },
   notebook: { id: 'notebook', href: '/notebook', icon: 'notebook' },
 }
 
 /** The tool list, as people see it. Several doors open the same screen, each ready for its own job. */
 export const SECTIONS: { id: keyof Words['sections']; tools: Tool[] }[] = [
   { id: 'pdf', tools: [TOOLS.extract, TOOLS.merge, TOOLS.scan, TOOLS.compress, TOOLS.fill, TOOLS.pictures, TOOLS.stamp, TOOLS.sheets, TOOLS.password] },
-  { id: 'photo', tools: [TOOLS.photo, TOOLS.form, TOOLS.background, TOOLS.shrink] },
+  { id: 'photo', tools: [TOOLS.photo, TOOLS.form, TOOLS.background, TOOLS.shrink, TOOLS.read] },
   { id: 'code', tools: [TOOLS.notebook] },
 ]
 
@@ -67,6 +68,7 @@ export function suggest(files: File[]): Suggestion[] {
       { tool: 'background', title: 'background', why: 'backgroundWhy' },
       smaller,
       scan,
+      { tool: 'read', title: 'read', why: 'readWhy' },
       { tool: 'merge', title: 'toPdf', why: 'toPdfWhy' },
     ]
   }

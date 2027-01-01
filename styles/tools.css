@@ -1027,6 +1027,47 @@ select.form-box,
   margin-bottom: 12px;
 }
 
+.read h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.read-text textarea {
+  width: 100%;
+  height: max(280px, min(52vh, 100vh - 420px));
+  padding: 14px 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--wash);
+  color: inherit;
+  font: inherit;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.doubts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doubts button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: var(--wash);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.doubts button:hover {
+  border-color: var(--ink);
+}
+
 .corners-frame {
   display: grid;
   place-items: center;
