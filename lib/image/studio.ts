@@ -58,13 +58,22 @@ function readPixels(source: AnyCanvas, x: number, y: number, w: number, h: numbe
   return data
 }
 
-/** Look once at the whole picture, then again at just the person, for a finer outline. */
+/** The share of a map that is more subject than background. */
+const covered = (map: Float32Array) => map.reduce((sum, v) => sum + (v >= 0.5 ? 1 : 0), 0) / map.length
+
+/**
+ * Look once at the whole picture, then again at just the person, for a finer outline.
+ * A mug or a shirt can look a little like a person in places, so a few scattered specks are nobody,
+ * and so is a person whom the closer look no longer sees.
+ */
 export function findPerson(source: AnyCanvas, net: Float32Array): { map: Float32Array; found: boolean } {
   const S = PERSON_SIZE
   const { width, height } = source
   const whole = runPersonNet(readPixels(source, 0, 0, width, height, S, S), net)
+  const nobody = { map: whole, found: false }
   const bounds = subjectBounds(whole, S, S)
-  if (!bounds || bounds.w * bounds.h < 0.004) return { map: whole, found: false }
+  const share = covered(whole)
+  if (!bounds || share < 0.002 || share < bounds.w * bounds.h * 0.12) return nobody
   const pad = 0.12
   const x = Math.max(0, bounds.x - bounds.w * pad)
   const y = Math.max(0, bounds.y - bounds.h * pad)
@@ -73,6 +82,7 @@ export function findPerson(source: AnyCanvas, net: Float32Array): { map: Float32
   if (w * h > 0.8) return { map: whole, found: true }
 
   const close = runPersonNet(readPixels(source, x * width, y * height, w * width, h * height, S, S), net)
+  if (covered(close) * w * h < share * 0.4) return nobody
   const size = S * 2
   const map = resizeMap(whole, S, S, size, size)
   const [px, py] = [Math.round(x * size), Math.round(y * size)]
