@@ -48,8 +48,8 @@ export function DropCircle({ title, hint, accept, multiple = true, busy, onFiles
   )
 }
 
-export const FileInput = forwardRef<HTMLInputElement, { accept: string; multiple?: boolean; label: string; onFiles: (files: File[]) => void }>(
-  function FileInput({ accept, multiple, label, onFiles }, ref) {
+export const FileInput = forwardRef<HTMLInputElement, { accept: string; multiple?: boolean; camera?: boolean; label: string; onFiles: (files: File[]) => void }>(
+  function FileInput({ accept, multiple, camera, label, onFiles }, ref) {
     return (
       <input
         ref={ref}
@@ -61,6 +61,7 @@ export const FileInput = forwardRef<HTMLInputElement, { accept: string; multiple
         aria-label={label}
         accept={accept}
         multiple={multiple}
+        capture={camera ? 'environment' : undefined}
         onChange={(e) => {
           const files = [...(e.target.files ?? [])]
           // Clear it, so choosing the same file again still counts as a change.
@@ -72,15 +73,25 @@ export const FileInput = forwardRef<HTMLInputElement, { accept: string; multiple
   }
 )
 
+type FileActProps = {
+  children: string
+  icon?: IconName
+  accept: string
+  multiple?: boolean
+  /** Opens a phone's camera instead of its photos. */
+  camera?: boolean
+  onFiles: (files: File[]) => void
+}
+
 /** A toolbar button that opens the file chooser. */
-export function FileAct({ children, icon = 'add', accept, multiple = true, onFiles }: { children: string; icon?: IconName; accept: string; multiple?: boolean; onFiles: (files: File[]) => void }) {
+export function FileAct({ children, icon = 'add', accept, multiple = true, camera, onFiles }: FileActProps) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
       <Act icon={icon} onClick={() => input.current?.click()}>
         {children}
       </Act>
-      <FileInput ref={input} accept={accept} multiple={multiple} label={children} onFiles={onFiles} />
+      <FileInput ref={input} accept={accept} multiple={multiple} camera={camera} label={children} onFiles={onFiles} />
     </>
   )
 }

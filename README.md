@@ -24,6 +24,7 @@ Everything is in English and in Bangla (বাংলা). The button at the top 
 | --- | --- |
 | [Extract pages](https://kits.srijonproyash.com/extract) | Press the pages you want or type `1-3, 5`. Save them as one PDF, or one PDF per page. |
 | [Merge & arrange](https://kits.srijonproyash.com/merge) | Join PDFs and photos. Drag pages into order, turn, repeat or remove them, and undo. |
+| [Scan to PDF](https://kits.srijonproyash.com/scan) | Turn phone photos of notes into clean, straight pages. It finds the paper, takes the shadows away and brings out faint pencil. |
 | [Make a PDF smaller](https://kits.srijonproyash.com/compress) | Choose a quality level, or a limit such as 200 KB. Compare before and after side by side. |
 | [Fill & sign](https://kits.srijonproyash.com/fill-and-sign) | Type in the boxes of a form, or put words, ticks and dates anywhere on a page. Draw your signature, type it, or lift it from a photo. |
 | [PDF to pictures](https://kits.srijonproyash.com/pdf-to-pictures) | Save pages as JPG or PNG, sharp enough for a screen or for print. |
@@ -114,7 +115,7 @@ public/fonts/   the fonts printed in the contest notebook, with their licenses
 scripts/        copies the PDF reader's files before dev and build
 styles/         base.css for shared parts, tools.css for each screen
 tests/          unit and screen tests
-workers/        shrinking and making notebooks run here, so the page stays responsive
+workers/        shrinking, scanning and making notebooks run here, so the page stays responsive
 ```
 
 Tools that do similar work share a screen. The page for each one opens it ready for its job through a `door` prop, so a fix in one place reaches every tool that uses it. Tools for one PDF share their start and their preview.
@@ -124,6 +125,7 @@ To change the wording, edit [`en.ts`](lib/words/en.ts) and [`bn.ts`](lib/words/b
 ## Good to know
 
 - **Quality:** *No quality loss* only packs a file better, so the saving is often small. The other levels save pictures again with less detail. Text in a PDF is never turned into a picture, and a file never comes back bigger.
+- **Scans:** the paper is found by its edges, so show the whole sheet on a table of another colour. When it isn't found, mark the corners yourself. A curled or folded page is pulled straight at its corners only, so the curve stays.
 - **Cut-outs:** the automatic cut-out looks for a person, and loose hair may need the brush. When nobody is in the photo, it takes away a plain background instead.
 - **Forms:** form fields keep their look after extracting or merging, but can no longer be filled in. *Fill & sign* makes the boxes you filled in part of the page, and leaves the others open.
 - **LaTeX notes:** the contest notebook reads headings, lists, bold, italics, code and most math. It is not a full LaTeX, so your own macros, packages, tables and pictures are not supported. What it doesn't know is printed as written, and the entry gets a mark so that you can check it.

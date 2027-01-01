@@ -10,6 +10,7 @@ import { HomeDrop } from '@/components/home/HomeDrop'
 import { MergeTool } from '@/components/merge/MergeTool'
 import { PhotoStudio } from '@/components/photo/PhotoStudio'
 import { PasswordTool } from '@/components/password/PasswordTool'
+import { ScanTool } from '@/components/scan/ScanTool'
 import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
@@ -18,7 +19,7 @@ import { context2d, makeCanvas } from '@/lib/canvas'
 import * as studio from '@/lib/image/studio'
 import { choose, pdf, photo, prepareBrowser, sample } from './browser'
 import { picturesOn, wordsOn } from './pages'
-import { fileFrom } from './helpers'
+import { fileFrom, scene, sheetOnTable } from './helpers'
 
 const push = vi.hoisted(() => vi.fn())
 const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
@@ -90,6 +91,80 @@ describe('extract pages', () => {
     render(<ExtractTool />)
     await choose('Choose a PDF', new File(['not a pdf'], 'bad.pdf', { type: 'application/pdf' }))
     expect((await screen.findByRole('alert')).textContent).toContain('bad.pdf')
+  })
+})
+
+describe('scan to PDF', () => {
+  const notes = (name: string) => fileFrom(sheetOnTable([[0.2, 0.1], [0.8, 0.14], [0.86, 0.86], [0.12, 0.8]], 600, 800), name, 'image/jpeg')
+  const places = () => screen.getAllByRole('button', { name: /^Page \d of/ }).map((b) => b.getAttribute('aria-label')!.split(', ')[1])
+  const corners = () => screen.getAllByRole('button', { name: /^Corner/ }).map((b) => [b.style.left, b.style.top].map(parseFloat))
+
+  it('straightens photos, moves and removes pages, and saves them on A4', async () => {
+    render(<ScanTool />)
+    await choose('Choose photos', [await notes('one.jpg'), await notes('two.jpg'), await photo(400, 300, 'board.jpg')])
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save 3 pages' })).toHaveProperty('disabled', false), { timeout: 20_000 })
+    expect(places()).toEqual(['one.jpg', 'two.jpg', 'board.jpg'])
+    expect(screen.queryByText(/No sheet of paper/)).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: /board.jpg/ }))
+    screen.getByText(/No sheet of paper/)
+    await userEvent.click(screen.getByRole('button', { name: 'Earlier' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Earlier' }))
+    expect(places()).toEqual(['board.jpg', 'one.jpg', 'two.jpg'])
+    await userEvent.click(screen.getByRole('button', { name: /two.jpg/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(places()).toEqual(['board.jpg', 'one.jpg'])
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(places()).toEqual(['board.jpg', 'one.jpg', 'two.jpg'])
+
+    await userEvent.clear(screen.getByLabelText('File name'))
+    await userEvent.type(screen.getByLabelText('File name'), 'physics')
+    await userEvent.click(screen.getByRole('button', { name: 'Save 3 pages' }))
+    await screen.findByText('Your file is ready', undefined, { timeout: 20_000 })
+    expect(saved[0].name).toBe('physics.pdf')
+    // The board lies down, the notes stand up.
+    expect(await widths(saved[0].blob)).toEqual([842, 595, 595])
+  })
+
+  it('lets people move a corner, take the whole photo and go back', async () => {
+    render(<ScanTool />)
+    await choose('Choose photos', await notes('one.jpg'))
+    await userEvent.click(await screen.findByRole('tab', { name: 'The corners' }, { timeout: 20_000 }))
+    const found = corners()
+    expect(found[0][0]).toBeCloseTo(20, -0.5)
+    const first = screen.getByRole('button', { name: 'Corner 1 of 4' })
+    fireEvent.keyDown(first, { key: 'ArrowRight', shiftKey: true })
+    expect(corners()[0][0]).toBeCloseTo(found[0][0] + 2, 3)
+    // jsdom has no layout, so say how big the photo is on screen.
+    document.querySelector('.corners')!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 800 }) as DOMRect
+    const pointer = (type: string, x: number, y: number) => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y })
+      Object.assign(event, { pointerId: 1 })
+      act(() => void first.dispatchEvent(event))
+    }
+    pointer('pointerdown', 120, 80)
+    expect(document.querySelector('.loupe')).toBeTruthy()
+    pointer('pointermove', 90, 80)
+    pointer('pointerup', 90, 80)
+    expect(document.querySelector('.loupe')).toBeNull()
+    expect(corners()[0][0]).toBeCloseTo(found[0][0] - 3, 3)
+    // Past the opposite corner, the page would be inside out.
+    pointer('pointerdown', 120, 80)
+    pointer('pointermove', 590, 790)
+    pointer('pointerup', 590, 790)
+    expect(corners()[0][0]).toBeCloseTo(found[0][0] - 3, 3)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use the whole photo' }))
+    expect(corners()).toEqual([[0, 0], [100, 0], [100, 100], [0, 100]])
+    await userEvent.click(screen.getByRole('button', { name: 'Back to what was found' }))
+    expect(corners()).toEqual(found)
+  })
+
+  it('leaves out what is not a picture and says so', async () => {
+    render(<ScanTool />)
+    await choose('Choose photos', [await notes('one.jpg'), new File(['x'], 'bad.jpg', { type: 'image/jpeg' })])
+    expect((await screen.findByRole('alert', undefined, { timeout: 20_000 })).textContent).toContain('bad.jpg')
+    expect(places()).toEqual(['one.jpg'])
   })
 })
 

@@ -15,11 +15,13 @@ import { HandoffProvider } from '@/components/shell/Handoff'
 import { Header } from '@/components/shell/Header'
 import { LanguageProvider } from '@/components/shell/Language'
 import { PasswordTool } from '@/components/password/PasswordTool'
+import { ScanTool } from '@/components/scan/ScanTool'
 import { SheetsTool } from '@/components/sheets/SheetsTool'
 import { StampTool } from '@/components/stamp/StampTool'
 import type { Lang } from '@/lib/words'
 import { choose, pdf, photo, prepareBrowser } from './browser'
 import { hasLatinDigits, leftInEnglish } from './english'
+import { fileFrom, scene, sheetOnTable } from './helpers'
 
 const saved = vi.hoisted(() => [] as { blob: Blob; name: string }[])
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/' }))
@@ -112,6 +114,7 @@ describe('no English is left', () => {
     ['pages on one sheet', <SheetsTool key="12" />],
     ['passwords', <PasswordTool key="13" />],
     ['fill and sign', <FillTool key="14" />],
+    ['scan', <ScanTool key="15" />],
     ['photo', <PhotoStudio key="8" />],
     ['form photo', <PhotoStudio key="9" door="form" />],
     ['background', <PhotoStudio key="10" door="background" />],
@@ -164,6 +167,21 @@ describe('no English is left', () => {
       await userEvent.click(screen.getByRole('tab', { name: tab }))
       expect(missed()).toEqual([])
     }
+  })
+
+  it('while scanning photos of notes', async () => {
+    show(<ScanTool />)
+    const notes = sheetOnTable([[0.2, 0.1], [0.8, 0.14], [0.86, 0.86], [0.12, 0.8]], 600, 800)
+    await choose('ছবি বাছুন', [await fileFrom(notes, 'a.jpg', 'image/jpeg'), await fileFrom(scene(400, 300), 'b.jpg', 'image/jpeg')])
+    await ready('২টি পেজ সেভ করুন')
+    expect(missed()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: '২টির মধ্যে ২ নম্বর পেজ, b.jpg' }))
+    screen.getByText(/পুরো ছবিটাই নেওয়া হয়েছে/)
+    await userEvent.click(screen.getByRole('tab', { name: 'কোনা' }))
+    expect(missed()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: '২টি পেজ সেভ করুন' }))
+    await screen.findByText('আপনার ফাইল রেডি', undefined, { timeout: 20_000 })
+    expect(missed()).toEqual([])
   })
 
   it('while putting several pages on one sheet', async () => {

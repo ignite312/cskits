@@ -1,46 +1,19 @@
-import { Told } from './errors'
+import { Helper } from './helper'
 import type { Level, Shrunk } from './shrink'
-import type { Said } from './words'
 
-type Reply = { id: number; progress?: number; result?: Shrunk; error?: Said }
-
-/** Keeps the page responsive by doing the work elsewhere, and falls back to this thread in older browsers. */
+/** Shrinks files away from the page. Browsers that cannot draw there do it on the page itself. */
 export class Shrinker {
-  private worker: Worker | null = null
-  private id = 0
+  private helper = new Helper(() => new Worker(new URL('../workers/shrink.worker.ts', import.meta.url)))
 
   async run(file: File, level: Level, asJpg: boolean, onProgress: (fraction: number) => void): Promise<Shrunk> {
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
       const { shrinkFile } = await import('./shrink')
       return shrinkFile(file, level, asJpg, onProgress)
     }
-    const worker = (this.worker ??= new Worker(new URL('../workers/shrink.worker.ts', import.meta.url)))
-    const id = ++this.id
-    return new Promise((resolve, reject) => {
-      const finish = () => {
-        worker.removeEventListener('message', listen)
-        worker.removeEventListener('error', fail)
-      }
-      const listen = ({ data }: MessageEvent<Reply>) => {
-        if (data.id !== id) return
-        if (data.progress !== undefined) return onProgress(data.progress)
-        finish()
-        if (data.result) resolve(data.result)
-        else reject(new Told(...(data.error ?? (['notSmaller'] as const))))
-      }
-      const fail = () => {
-        finish()
-        this.stop()
-        reject(new Told('tooBigHere', file.name))
-      }
-      worker.addEventListener('message', listen)
-      worker.addEventListener('error', fail)
-      worker.postMessage({ id, file, level, asJpg })
-    })
+    return this.helper.ask({ file, level, asJpg }, ['tooBigHere', file.name], onProgress)
   }
 
   stop() {
-    this.worker?.terminate()
-    this.worker = null
+    this.helper.stop()
   }
 }

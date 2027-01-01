@@ -1,4 +1,4 @@
-/** Page order changes for Merge & arrange. Each function returns a new list. */
+/** Changes to the order of pages. Each function returns a new list. */
 
 export type Item = {
   id: string
@@ -8,7 +8,9 @@ export type Item = {
   turn: number
 }
 
-export function moveBefore(items: Item[], ids: Set<string>, beforeId: string | null): Item[] {
+type Own = { id: string }
+
+export function moveBefore<T extends Own>(items: T[], ids: Set<string>, beforeId: string | null): T[] {
   const moving = items.filter((i) => ids.has(i.id))
   // Dropping onto one of the moved pages means "before the next page that stays".
   let at = beforeId === null ? items.length : items.findIndex((i) => i.id === beforeId)
@@ -20,7 +22,7 @@ export function moveBefore(items: Item[], ids: Set<string>, beforeId: string | n
   return [...rest.slice(0, target), ...moving, ...rest.slice(target)]
 }
 
-export function shift(items: Item[], ids: Set<string>, by: 1 | -1): Item[] {
+export function shift<T extends Own>(items: T[], ids: Set<string>, by: 1 | -1): T[] {
   const out = [...items]
   const order = by === 1 ? [...out.keys()].reverse() : [...out.keys()]
   for (const i of order) {

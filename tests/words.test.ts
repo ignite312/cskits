@@ -28,7 +28,7 @@ describe('the tool list', () => {
     const photo = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
     expect(suggest([pdf])[0].tool).toBe('extract')
     expect(suggest([photo])[0].tool).toBe('photo')
-    expect(suggest([photo, photo]).map((s) => s.tool)).toEqual(['merge', 'shrink'])
+    expect(suggest([photo, photo]).map((s) => s.tool)).toEqual(['merge', 'scan', 'shrink'])
     expect(suggest([pdf, photo]).map((s) => s.tool)).toEqual(['merge', 'compress'])
     expect(suggest([])).toEqual([])
   })
