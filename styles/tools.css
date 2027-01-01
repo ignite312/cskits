@@ -1044,6 +1044,18 @@ img.stale {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  /* A button on its own lines up with the file's name. */
+  .shrink-list .acts.packed:not(:has(.act + .act)) {
+    display: flex;
+  }
+
+  .shrink-list .acts.packed:not(:has(.act + .act)) .act {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
   .pick-row .acts.packed {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }

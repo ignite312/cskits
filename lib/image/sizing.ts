@@ -4,13 +4,13 @@ import { PRESETS, toPixels, type Unit } from './presets'
 
 export const SHAPES: { id: string; name: string; ratio: number | null }[] = [
   { id: 'free', name: 'Any shape', ratio: null },
-  { id: '1:1', name: 'Square, 1:1', ratio: 1 },
-  { id: '4:5', name: 'Portrait, 4:5', ratio: 4 / 5 },
-  { id: '3:4', name: 'Portrait, 3:4', ratio: 3 / 4 },
-  { id: '9:16', name: 'Tall, 9:16', ratio: 9 / 16 },
-  { id: '4:3', name: 'Landscape, 4:3', ratio: 4 / 3 },
-  { id: '3:2', name: 'Landscape, 3:2', ratio: 3 / 2 },
-  { id: '16:9', name: 'Wide, 16:9', ratio: 16 / 9 },
+  { id: '1:1', name: 'Square', ratio: 1 },
+  { id: '4:5', name: 'Portrait', ratio: 4 / 5 },
+  { id: '3:4', name: 'Portrait', ratio: 3 / 4 },
+  { id: '9:16', name: 'Tall', ratio: 9 / 16 },
+  { id: '4:3', name: 'Landscape', ratio: 4 / 3 },
+  { id: '3:2', name: 'Landscape', ratio: 3 / 2 },
+  { id: '16:9', name: 'Wide', ratio: 16 / 9 },
 ]
 
 export type Sizing = {

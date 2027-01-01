@@ -395,6 +395,7 @@ canvas {
 
 .acts.centre {
   justify-content: center;
+  column-gap: 18px;
 }
 
 .phone-only,
@@ -478,6 +479,11 @@ canvas {
 
 .tiles.many > div {
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+}
+
+/* Room for the outline beside the longest word. */
+.tiles.many > div:has(svg) {
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
 }
 
 .tile {

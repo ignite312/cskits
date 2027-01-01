@@ -80,7 +80,7 @@ export function SizePanel({ size, result, crop, start, onChoose, onChange }: Pro
         {preset && <p className="help after">Offices change their rules, so check your own form too.</p>}
       </TabPanel>
       <TabPanel id="way" value="shape" open={way === 'shape'}>
-        <Tiles legend="Crop to a shape" many value={exact ? null : size.choice} onChange={onChoose} tiles={SHAPES.map((s) => ({ value: s.id, label: s.name, shape: s.ratio }))} />
+        <Tiles legend="Crop to a shape" many value={exact ? null : size.choice} onChange={onChoose} tiles={SHAPES.map((s) => ({ value: s.id, label: s.name, note: s.ratio ? s.id : undefined, shape: s.ratio }))} />
       </TabPanel>
 
       <div className="pair">

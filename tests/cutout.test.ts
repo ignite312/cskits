@@ -5,6 +5,7 @@ import { inkAlpha, plainAlpha } from '@/lib/image/cutout'
 import { halfToFloat, PERSON_SIZE, readWeights, runPersonNet } from '@/lib/image/person-net'
 import graph from '@/lib/image/person-graph.json'
 import { makeMask, paintStrokes, renderPhoto } from '@/lib/image/studio'
+import { scene } from './helpers'
 
 const file = readFileSync('public/models/person.bin')
 const weights = readWeights(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer)
@@ -65,7 +66,7 @@ describe('cut-outs without the person finder', () => {
 
   it('puts a colour behind, at exactly the asked size, and obeys the brush', async () => {
     const source = disc(200)
-    const mask = await makeMask(source, 'plain', 0.5, null)
+    const { mask } = await makeMask(source, 'plain', 0.5, null)
     const all = { x: 0, y: 0, w: 200, h: 200 }
     const blue = renderPhoto(source, mask, all, 120, 120, { kind: 'colour', colour: '#0000ff' })
     expect([blue.width, blue.height]).toEqual([120, 120])
@@ -75,5 +76,39 @@ describe('cut-outs without the person finder', () => {
     const clear = renderPhoto(source, erased, all, 120, 120, { kind: 'clear' })
     expect(at(pixels(clear), 120, 60, 60)[3]).toBe(0)
     expect(at(pixels(clear), 120, 60, 35)[3]).toBe(255)
+  })
+
+  it('works out by itself how much wall to take from a big, grainy photo', async () => {
+    const source = scene(1600, 1100)
+    const { mask, plain } = await makeMask(source, 'plain', null, null)
+    expect(plain).toBe(true)
+    const all = { x: 0, y: 0, w: 1600, h: 1100 }
+    const red = pixels(renderPhoto(source, mask, all, 400, 275, { kind: 'colour', colour: '#ff0000' }))
+    for (const [x, y] of [[3, 3], [396, 3], [3, 270], [396, 270], [60, 137]]) expect(at(red, 400, x, y)).toEqual([255, 0, 0, 255])
+    // The round thing in the middle is all still there, right up to its edge.
+    for (const [x, y] of [[200, 137], [200, 75], [138, 137], [262, 137], [200, 200]]) expect(at(red, 400, x, y)[1]).toBeGreaterThan(90)
+  })
+
+  it('leaves a photo whole when the background is too busy to take away', async () => {
+    const canvas = makeCanvas(600, 400)
+    const ctx = context2d(canvas, true)
+    for (let x = 0; x < 600; x += 40) {
+      ctx.fillStyle = `hsl(${x}, 80%, ${30 + (x % 120) / 3}%)`
+      ctx.fillRect(x, 0, 40, 400)
+    }
+    const { mask, plain } = await makeMask(canvas, 'plain', null, null)
+    expect(plain).toBe(false)
+    expect(at(pixels(mask), 600, 300, 200)[3]).toBe(255)
+    expect(at(pixels(mask), 600, 2, 2)[3]).toBe(255)
+  })
+
+  it('blurs the background without a glow of the subject around it', async () => {
+    const source = disc(400)
+    const { mask } = await makeMask(source, 'plain', null, null)
+    const out = pixels(renderPhoto(source, mask, { x: 0, y: 0, w: 400, h: 400 }, 400, 400, { kind: 'blur' }))
+    const [r, g, b] = at(out, 400, 200, 94)
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(8)
+    expect(r).toBeGreaterThan(205)
+    expect(at(out, 400, 200, 200)[0]).toBe(128)
   })
 })

@@ -1,7 +1,7 @@
 import { Told } from '@/lib/errors'
 import { context2d, drawScaled, makeCanvas, releaseCanvas, type AnyCanvas } from '@/lib/canvas'
 import type { Box, Turn } from './crop'
-import { cleanRim, inkAlpha, personAlpha, plainAlpha, resizeMap, subjectBounds, type Method } from './cutout'
+import { boxBlur, cleanRim, inkAlpha, plainAlpha, plainAmount, refineAlpha, resizeMap, subjectBounds, type Method } from './cutout'
 import { PERSON_SIZE, readWeights, runPersonNet } from './person-net'
 
 /** Canvas work for the photo studio. */
@@ -17,6 +17,17 @@ export type Background =
 export type Stroke = { keep: boolean; size: number; points: [number, number][] }
 
 const MASK_EDGE = 1600
+/** Walls are followed on a smaller copy. In a big one every edge is a soft slope, and the wall leaks into the subject. */
+const WALL_EDGE = 640
+const START_AMOUNT = 0.5
+
+export type CutOut = {
+  mask: AnyCanvas
+  /** Where the slider stands. Differs from what was asked for only when that was left to us. */
+  amount: number
+  /** False when the background is too busy to take away, so the whole photo stays. */
+  plain: boolean
+}
 
 export function turnCanvas(source: AnyCanvas, turn: Turn): AnyCanvas {
   const { width, height } = source
@@ -71,21 +82,35 @@ export function findPerson(source: AnyCanvas, net: Float32Array): { map: Float32
   return { map, found: true }
 }
 
-/** Make the cut-out as a canvas whose transparency says what stays. `amount` is the slider, 0 to 1. */
-export async function makeMask(source: AnyCanvas, method: Method, amount: number, person: Float32Array | null): Promise<AnyCanvas> {
-  const scale = Math.min(1, MASK_EDGE / Math.max(source.width, source.height))
-  const w = Math.max(1, Math.round(source.width * scale))
-  const h = Math.max(1, Math.round(source.height * scale))
-  const pixels = readPixels(source, 0, 0, source.width, source.height, w, h)
+/** Make the cut-out as a canvas whose transparency says what stays. `asked` is the slider, 0 to 1, or null to work it out. */
+export async function makeMask(source: AnyCanvas, method: Method, asked: number | null, person: Float32Array | null): Promise<CutOut> {
+  const fit = (edge: number) => {
+    const scale = Math.min(1, edge / Math.max(source.width, source.height))
+    const w = Math.max(1, Math.round(source.width * scale))
+    const h = Math.max(1, Math.round(source.height * scale))
+    return { w, h, pixels: readPixels(source, 0, 0, source.width, source.height, w, h) }
+  }
+  const { w, h, pixels } = fit(MASK_EDGE)
+  let amount = asked ?? START_AMOUNT
+  let plain = true
   let alpha: Float32Array
-  if (method === 'person') alpha = personAlpha(person!, Math.sqrt(person!.length), pixels, w, h, amount * 2 - 1)
-  else if (method === 'plain') alpha = plainAlpha(pixels, w, h, amount)
-  else alpha = inkAlpha(pixels, w, h, amount)
+  if (method === 'person') {
+    const size = Math.sqrt(person!.length)
+    alpha = refineAlpha(person!, size, size, pixels, w, h, amount * 2 - 1)
+  } else if (method === 'plain') {
+    const small = fit(WALL_EDGE)
+    const found = asked ?? plainAmount(small.pixels, small.w, small.h)
+    amount = found ?? 0
+    plain = found !== null
+    alpha = plain ? refineAlpha(plainAlpha(small.pixels, small.w, small.h, amount), small.w, small.h, pixels, w, h, 0) : new Float32Array(w * h).fill(1)
+  } else {
+    alpha = inkAlpha(pixels, w, h, amount)
+  }
   const image = new ImageData(w, h)
   for (let i = 0; i < alpha.length; i++) image.data[i * 4 + 3] = Math.round(alpha[i] * 255)
   const mask = makeCanvas(w, h)
   context2d(mask, true).putImageData(image, 0, 0)
-  return mask
+  return { mask, amount, plain }
 }
 
 /** Paint the person's own corrections on top of the automatic cut-out. */
@@ -119,6 +144,43 @@ function drawCover(ctx: ReturnType<typeof context2d>, picture: AnyCanvas, w: num
   releaseCanvas(fitted)
 }
 
+/**
+ * The background, blurred, with the subject left out of it. Blurring the whole photo would put a
+ * glow of the subject's own colours around it.
+ */
+function blurBehind(photo: ImageData, alpha: Float32Array, width: number, height: number): AnyCanvas {
+  const behind = new ImageData(new Uint8ClampedArray(photo.data), width, height)
+  for (let i = 0; i < alpha.length; i++) behind.data[i * 4 + 3] = Math.round(behind.data[i * 4 + 3] * (1 - alpha[i]))
+  const canvas = makeCanvas(width, height)
+  context2d(canvas, true).putImageData(behind, 0, 0)
+  // Shrinking and growing again blurs in every browser. Safari has no canvas blur filter.
+  const edge = Math.max(width, height)
+  const w = Math.max(1, Math.round((width * 24) / edge))
+  const h = Math.max(1, Math.round((height * 24) / edge))
+  const tiny = drawScaled(canvas, 0, 0, width, height, w, h)
+  releaseCanvas(canvas)
+  const ctx = context2d(tiny, true)
+  const image = ctx.getImageData(0, 0, w, h)
+
+  // Fill the hole the subject leaves from the background nearest to it.
+  const weight = new Float32Array(w * h)
+  for (let i = 0; i < weight.length; i++) weight[i] = image.data[i * 4 + 3] / 255
+  const colours = [0, 1, 2].map((c) => weight.map((v, i) => v * image.data[i * 4 + c]))
+  const left = new Set(weight.keys())
+  for (let radius = 0; left.size && radius <= 24; radius = radius * 2 || 1) {
+    const near = boxBlur(weight, w, h, radius)
+    const spread = colours.map((colour) => boxBlur(colour, w, h, radius))
+    for (const i of left) {
+      if (near[i] < 0.1) continue
+      for (let c = 0; c < 3; c++) image.data[i * 4 + c] = spread[c][i] / near[i]
+      image.data[i * 4 + 3] = 255
+      left.delete(i)
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+  return tiny
+}
+
 /** Draw the finished picture at exactly this many pixels. */
 export function renderPhoto(source: AnyCanvas, mask: AnyCanvas | null, crop: Box, width: number, height: number, background: Background): AnyCanvas {
   const photo = drawScaled(source, crop.x, crop.y, crop.w, crop.h, width, height)
@@ -134,6 +196,7 @@ export function renderPhoto(source: AnyCanvas, mask: AnyCanvas | null, crop: Box
 
   const ctx = context2d(photo, true)
   const image = ctx.getImageData(0, 0, width, height)
+  const blurred = background.kind === 'blur' ? blurBehind(image, alpha, width, height) : null
   cleanRim(image.data, alpha, width, height)
   for (let i = 0; i < alpha.length; i++) image.data[i * 4 + 3] = Math.round(image.data[i * 4 + 3] * alpha[i])
 
@@ -144,12 +207,9 @@ export function renderPhoto(source: AnyCanvas, mask: AnyCanvas | null, crop: Box
     to.fillRect(0, 0, width, height)
   } else if (background.kind === 'picture') {
     drawCover(to, background.picture, width, height)
-  } else if (background.kind === 'blur') {
-    // Shrinking and growing again blurs in every browser. Safari has no canvas blur filter.
-    const edge = Math.max(width, height)
-    const tiny = drawScaled(photo, 0, 0, width, height, Math.max(1, Math.round((width * 24) / edge)), Math.max(1, Math.round((height * 24) / edge)))
-    to.drawImage(tiny as CanvasImageSource, 0, 0, width, height)
-    releaseCanvas(tiny)
+  } else if (blurred) {
+    to.drawImage(blurred as CanvasImageSource, 0, 0, width, height)
+    releaseCanvas(blurred)
   }
   ctx.putImageData(image, 0, 0)
   to.drawImage(photo as CanvasImageSource, 0, 0)
